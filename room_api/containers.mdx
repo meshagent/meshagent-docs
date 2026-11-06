@@ -36,6 +36,14 @@ In practice:
 
 See [API Scopes](../rest_api/api_scopes) and [Service YAML](../services/deployment/deploy_services).
 
+### Private containers and reconnecting
+
+For a private container, command execution also requires ownership. When the cloud server can verify a user or service account, it records that account's identity within the project. Reconnecting as the same account can access the container while it remains running, even if the connection ID or display name changes. No new client parameters or SDK updates are required. Connections and API keys belonging to the same service account share this ownership; authorized impersonation uses the impersonated account's identity.
+
+Ownership does not grant container permissions. The connecting credentials must still pass authentication and authorization, and the participant must have `containers.use_containers` to execute commands. Changing a display name or supplying owner annotations does not transfer ownership. Public containers retain their existing permission behavior.
+
+Anonymous connections, standalone tokens without a verified account, and containers created before durable ownership was supported remain bound to the original connection. Existing containers cannot be reassigned safely from their stored display name; recreate them under authenticated credentials to gain reconnect support. This does not keep a container alive beyond its normal lifecycle.
+
 ## API reference
 
 Use the methods below to manage room images, start and inspect containers, and clean up container state. The SDKs also expose image-transfer helpers such as `push_image`, `load` / `load_image`, `save_image`, build helpers such as `build`, `list_builds`, `cancel_build`, `delete_build`, and `get_build_logs`, and service helpers such as `run_service`.
