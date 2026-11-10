@@ -83,6 +83,57 @@ meshagent token --input token-spec.yaml --output room.token
 
 By default, the command uses the active project and active API key. Use `--project-id` or `--key` when you want to override those defaults.
 
+## Expiration and reconnects
+
+Participant-token validation enforces signed `exp` and `nbf` claims. These are
+finite JSON numbers containing UTC seconds since the Unix epoch. A token is
+expired when `exp <= now`; it is not yet usable while `nbf > now`. There is no
+implicit clock-skew allowance. Keep issuer and server clocks synchronized.
+Malformed timestamps are rejected. Tokens intentionally issued without an
+expiration, including existing bootstrap tokens, retain that behavior.
+
+A participant token is not a refresh token. Exchanging it for a room connection
+preserves its expiration, grants, and revocation/session bindings. Repeating an
+exchange cannot extend its authority. To reconnect after expiration, obtain a
+new participant token through a still-authorized account/session, API key, or
+your application's authenticated token issuer. That issuer must recheck access.
+Do not put signing secrets or privileged API keys in browser or mobile clients.
+
+React `useRoomConnection` and Flutter `RoomConnectionScope` call their
+`authorization` callback again for every reconnect when using the default room
+client. Supply a callback that requests current authorization; returning a saved
+JWT, including through `staticAuthorization`, does not renew it. Studio does
+this automatically for account-backed room connections. Explicit participant-token
+links retain their original token authority. Custom `roomClientFactory`
+implementations own their renewal behavior.
+
+Lower-level clients can opt into the same behavior:
+
+| SDK | Renewal hook |
+| --- | --- |
+| Python | `WebSocketClientProtocol(..., token_provider=authorize)`; reuse its `create_factory()` in `RoomClient` |
+| .NET | `WebSocketClientProtocol.CreateFactory(..., tokenProvider: authorize)`; the callback receives a cancellation token |
+| Dart | `WebSocketClientProtocol.createFactory(..., tokenProvider: provider)`; `RoomConnectionTokenProvider` can wrap room authorization |
+| TypeScript | `WebSocketClientProtocol.createFactory({url, tokenProvider})`; `roomConnectionTokenProvider(initial, authorize)` can wrap room authorization |
+| Rust | `RoomClient::new_with_async_protocol_factory(factory, reconnect_timeout)`; obtain current credentials before creating each transport |
+
+The Dart and TypeScript room-authorization helpers use the initial authorization
+once, then call the issuer on each reconnect. They require the same project,
+room, and WebSocket URL. If the target changes, create a new room connection
+instead of sending credentials to the previous URL. Token callbacks on fixed-URL
+Python and .NET transports must likewise request credentials for that target.
+
+Renewal failures never fall back to the previous token. HTTP 401/403 from the
+issuer means the parent credential or permission must be restored; 404 means the
+room is unavailable, and 423 means it is disabled. These responses end automatic
+retries. Correct the authorization problem before connecting again. Temporary
+network/server failures remain subject to the client's reconnect policy. A raw
+static-token handshake rejection requires replacement credentials; it cannot
+renew itself.
+
+This renewal behavior applies when establishing a connection. It does not add a
+timer that closes an otherwise active room connection at token expiration.
+
 ## Related topics
 - [`ApiScope` reference](./api_scopes)
 - [Managing project room grants](../rest_api/overview)
