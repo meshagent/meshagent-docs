@@ -75,6 +75,48 @@ For example, this storage grant permits listing, reading and sharing published f
 
 Use [API Scopes](../rest_api/api_scopes) and [Service YAML](../services/deployment/deploy_services) for the full scope model.
 
+### Troubleshooting permission errors
+
+The following operations check the storage grant on the participant's token, in addition to their other permissions:
+
+| Operation | Required storage access |
+| --- | --- |
+| Dataset `import_storage` | `read` on the source file |
+| Dataset `export_storage` | `write` on the destination file |
+| Memory `ingest_from_storage` | `read` on every source file; all paths are checked before any reads or ingestion |
+| Authenticated native HTTP download | `read` on the requested file, including `HEAD` and range requests |
+| File move | `read` and `delete` on the source, `write` on the destination |
+| Directory move | `read` and `delete` for the entire source subtree, `write` for the entire destination subtree |
+| Directory move with `overwrite=true` | All directory-move permissions plus recursive `delete` on the destination, even when it does not yet exist |
+
+An existing token can fail after a server update if an operation previously skipped these checks. The request parameters are unchanged. Room, dataset, and memory permissions do not implicitly grant storage access. Errors retain their existing permission-denied codes and HTTP status codes; use those codes rather than comparing message text. The messages describe required permissions without confirming that a denied file exists.
+
+Check the token issuer or service configuration and request only the paths and actions the operation needs. For example, this value for `api.storage` permits reading import files and writing export files, while keeping a private input subtree inaccessible:
+
+```json
+{
+  "files": {
+    "paths": [
+      {
+        "path": "imports",
+        "recursive": true,
+        "actions": ["read"],
+        "excluded_paths": ["imports/private"]
+      },
+      {
+        "path": "exports",
+        "recursive": true,
+        "actions": ["write"]
+      }
+    ]
+  }
+}
+```
+
+Preserve any other permissions needed by the participant, including its dataset or memory grant and tool-invocation permissions. An explicit `files` policy replaces legacy `paths`; review the complete policy before replacing an existing one. After an authorized configuration change, obtain a new participant token and reconnect with it. Existing signed tokens do not gain permissions from a configuration edit. Do not switch to unrestricted storage merely to silence an error.
+
+If a directory move should succeed only when the destination is absent, use `overwrite=false`. This does not require destination delete permission and fails on a collision. With `overwrite=true`, recursive destination delete permission is required even for an absent destination: checking absence first would leave a race if another operation created the destination before the move. Excluded descendants still prevent a recursive replacement. Replacing a regular file with another file does not add a destination delete requirement; the existing source and destination permissions still apply.
+
 ## Events
 
 The storage system emits three types of events:
@@ -818,6 +860,8 @@ Console.WriteLine("File deleted.");
 
 **Description**
 Moves or renames a file or folder. A `file.moved` event is typically emitted afterward.
+
+Moves require source `read` and `delete` and destination `write` permissions. Directory moves require these permissions for the complete subtrees. Setting `overwrite=True` for a directory also requires recursive destination `delete`, even if the destination does not exist. Keep `overwrite=False` when replacement is not intended; an existing destination then causes a collision error. See [Storage permission troubleshooting](#troubleshooting-permission-errors).
 
 **Parameters**
 - `source_path` *(str)*: The current file or folder path.
