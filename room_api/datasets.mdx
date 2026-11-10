@@ -29,6 +29,41 @@ Each room dataset contains named tables. You can create tables from a schema or 
 
 > Typed values: MeshAgent also supports `json`, `uuid`, `list`, and `struct` dataset types. In the typed SDKs, use the wrapper classes for those values, such as `DatasetJson`, `DatasetStruct`, `DatasetUuid` / `UuidValue`, and `DatasetExpression` where the client requires them.
 
+## Managing running operations
+
+The `operations` table in the `meshagent-system` namespace shows dataset work
+that is currently running, including active queries, imports, exports, and
+streams. Query it with dataset search or SQL. `DELETE FROM operations WHERE id =
+'…'` requests cancellation; it does not delete dataset rows.
+
+Connections authenticated as the same verified user or service account can
+inspect and cancel each other's operations within the same project and room.
+For example, a second browser tab or a monitoring client can manage a query
+started by that account. This requires no new client fields or SDK update.
+Different service accounts remain separate owners, even if their display names
+match. Authorized impersonation uses the impersonated account.
+
+Sharing an account does not expand a restricted token's permissions. The
+managing connection must cover the dataset grant held when the operation
+started, including table, namespace, and action restrictions. Consequently, a
+token restricted to one table cannot manage an operation started with an
+unrestricted dataset grant, even if that operation uses that table. Imports
+also require current read access to their source file; exports require write
+access to their destination. Operations started with admin authority require
+admin authority on a different connection. Existing `api.admin` management
+remains available, and every management request still needs a dataset grant.
+
+Anonymous connections, standalone signed tokens without a verified account,
+and operations without verified ownership remain tied to the original
+participant connection. Names and caller-supplied identity claims do not grant
+ownership. Ownership is checked before query filters and again when
+cancellation is requested.
+
+Operations are temporary in-memory records, removed when their work ends.
+Reconnecting can manage work that is still active; it does not resume a query
+or stream already terminated by disconnection, and a room-server restart does
+not restore operations. Prepared SQL query handles remain connection-bound.
+
 ## External Lance datasets
 
 A room can register an existing Lance dataset stored in GCS, Amazon S3, or Azure
