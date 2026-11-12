@@ -45,9 +45,10 @@ to POST JSON to the returned URL with `Authorization: Bearer <token>`.
 
 The server verifies the connection's queue-send permission. The returned token
 grants send-only access to that project, room, and queue, with no queue read/list
-or other room API permissions. It expires within one hour or at source credential
-expiry, whichever is sooner, and retains applicable session and API-key revocation
-bindings. Callbacks recheck authorization on delivery.
+or other room API permissions. It inherits the source credential's expiry, with no
+expiration when the source has none. `expires_at` is a Unix timestamp, or `None`
+when there is no expiration. Applicable session and API-key revocation bindings
+are retained in either case. Callbacks recheck authorization on delivery.
 
 This requires an updated router and bearer-authenticated room connection. The
 router's existing `MESHAGENT_API_URL` must be public HTTPS and reachable by the
