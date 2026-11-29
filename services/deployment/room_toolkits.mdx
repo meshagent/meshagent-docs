@@ -5,9 +5,25 @@ description: Deploy a Python toolkit and test its REST data clients with the Mes
 
 import RoomToolkit from "/snippets/examples/cli/room-toolkit/toolkit.mdx"
 
-A room toolkit publishes named tools through a `Service` spec. Each Python tool runs in Monty and receives a JSON object. Set `metadata.name` to choose the public toolkit name, and put each function under `toolkit.tools` with `type: python`, an input schema, and its Python source. The function name matches the tool name unless you set `entrypoint`.
+A room toolkit publishes named tools through a `Service` spec. Each Python tool runs in Monty. Set `metadata.name` to choose the public toolkit name, and put each function under `toolkit.tools` with `type: python`, an input schema for JSON arguments, and its Python source. The function name matches the tool name unless you set `entrypoint`.
 
 Room and project service deployments are available through the [Room Toolkits REST API](../../rest_api/room_toolkits). The HTTP endpoint can invoke a deployed toolkit while the room is stopped. Calls to Datasets and SQLite use room compute and may start the room. Files use persistent storage directly. See the [Datasets and SQLite REST API](../../rest_api/room_data) and the [Files REST API](../../rest_api/files).
+
+## Return or stream content
+
+The typed endpoint passes one `Content` object to the entrypoint. With a streamed WebSocket request, the argument is an async iterator of `Content`. A `JsonContent` input exposes its object as `input.json` and supports `input["field"]`.
+
+Use `return` for one item or `yield` to send items as they become available. Import explicit result types from `meshagent.api.messaging`.
+
+```python
+from meshagent.api.messaging import BinaryContent, TextContent
+
+async def report(input):
+    yield TextContent(text="Report ready")
+    yield BinaryContent(data=b"\x00\xff", headers={"part": 1})
+```
+
+Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `TextContent`, and `EmptyContent`. Use `BinaryContent` for bytes. Each item can contain up to 1 MiB of content, and the invocation uses the Monty execution deadline. A streaming client can receive `ErrorContent` as an ordinary item. A raised exception ends the invocation.
 
 ## Use the room clients in a tool
 
