@@ -64,7 +64,9 @@ Each SQLite table grant includes `database`, `table`, optional `namespace`, and 
 `SyncGrant` accepts `paths`: a list of `SyncPathGrant { path, read_only }`. Paths may end with `*` to match prefixes. When no paths are supplied, read and write access is global. `can_read` and `can_write` verify the constraints.
 
 ### `storage`
-`StorageGrant` mirrors the sync semantics but checks filesystem-style prefixes (`path.startswith(...)`). A `read_only` flag prevents writes on matching paths.
+`StorageGrant.files` supports action-specific path rules with `path`, `recursive`, `actions`, and `excluded_paths`. An explicit `files` policy replaces the legacy `paths` rules; `files: {"paths": []}` denies all file actions. Legacy `paths` rules match whole path components and retain their ordered `read_only` behavior.
+
+Storage permissions also apply when another API accesses files: dataset imports and memory ingestion require source `read`, dataset exports require destination `write`, and authenticated native HTTP downloads require `read`. Dataset, memory, or room access alone does not grant these permissions. Directory moves with `overwrite=true` additionally require recursive destination `delete`, even if the destination does not yet exist. See [Storage permissions and troubleshooting](../room_api/storage#troubleshooting-permission-errors) before changing existing token grants.
 
 ### `containers`
 `ContainersGrant` controls container management features:

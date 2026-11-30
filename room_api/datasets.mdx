@@ -170,6 +170,10 @@ In practice:
 
 Room storage transfers also require a `storage` grant: `import_storage` requires read access to the source path, and `export_storage` requires write access to the destination path. These checks apply in addition to the table permissions and use the same path rules and exclusions as the Storage API. Local storage paths must use the exact stored spelling; descendant symbolic links cannot be used as file aliases.
 
+For imports, `create` and `replace` require table `alter` permission; `merge` requires table `write` permission. Exports require table `read` permission. Dataset permission alone does not authorize access to the files used by these operations.
+
+If an existing transfer starts returning a permission-denied error after a server update, check both the table grant and the storage path grant on the participant's token. A storage denial identifies whether the source needs `read` or the destination needs `write`, before the transfer reads or writes storage. Update the token issuer or service configuration with only the intended paths and actions, then obtain a new token. See [Storage permission troubleshooting](./storage#troubleshooting-permission-errors) for a scoped example. API parameters and error codes are unchanged; handle errors by code rather than matching their descriptive text.
+
 See [API Scopes](../rest_api/api_scopes) and [Service YAML](../services/deployment/deploy_services).
 
 ## API reference
