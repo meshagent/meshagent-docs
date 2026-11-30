@@ -27,7 +27,7 @@ Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `Te
 
 ## Use the room clients in a tool
 
-Monty provides `meshagent.datasets`, `meshagent.sqlite`, and `meshagent.files`. Call `for_room(project_id=..., room_name=...)` with the invocation's room. The clients use the caller's grants for that room, and the executor handles the credentials. A denied client operation raises `PermissionError`. Use `toolkit.connections`, `toolkit.environment`, and `toolkit.run_as` for [configured HTTP requests and secrets](../../agents/tools/managed_python_tools).
+In Monty, `meshagent.room()` selects the invocation's room and exposes `room.datasets`, `room.sqlite`, and `room.files`. The executor applies the caller's grants. A denied client operation raises `PermissionError`. Use `toolkit.connections`, `toolkit.environment`, and `toolkit.run_as` for [configured HTTP requests and secrets](../../agents/tools/managed_python_tools).
 
 Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas, arrays, and scalars. Dataset and SQLite results can go directly into writes, and `async for` reads streamed results batch by batch. Convert Arrow objects to JSON-compatible values for the tool's final result. Files support streaming uploads and downloads. Whole-file `download()` and byte-buffer uploads have a 1 MiB limit in Monty.
 
@@ -35,13 +35,13 @@ Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas
 
 ## Send email from a tool
 
-Use `meshagent.mailboxes.for_project(project_id=...).mailbox(address).send(...)` with the toolkit's project. Set `toolkit.run_as.email` to the sending service account, include `mailboxes:send` in `toolkit.run_as.scopes`, and grant that account **Sender** access to the mailbox. The toolkit can send while the room is stopped. A denied send raises `PermissionError`.
+Use `meshagent.mailbox(address, project_id=...).send(...)` with the toolkit's project. Set `toolkit.run_as.email` to the sending service account, include `mailboxes:send` in `toolkit.run_as.scopes`, and grant that account **Sender** access to the mailbox. The toolkit can send while the room is stopped. A denied send raises `PermissionError`.
 
 ```python
 async def notify(args):
-    mailbox = meshagent.mailboxes.for_project(
-        project_id=args["project_id"]
-    ).mailbox("alerts@mail.meshagent.com")
+    mailbox = meshagent.mailbox(
+        "alerts@mail.meshagent.com", project_id=args["project_id"]
+    )
     receipt = await mailbox.send(
         to=[args["recipient"]],
         subject="Report ready",

@@ -1,11 +1,9 @@
 ---
 title: Scheduled Tasks
-description: Create project-level scheduled tasks that enqueue work into room queues or start containers.
+description: Schedule a Python script, start a container, or enqueue room work.
 ---
 
-Scheduled tasks are project-level triggers that either enqueue work into room queues or start containers on a schedule.
-
-A scheduled task uses a `ScheduledTaskSpec` file. The spec chooses exactly one target: `queue` or `container`. The room is selected when the task is created, not inside the spec.
+Scheduled tasks run on a schedule in a project and room. The `ScheduledTaskSpec` selects exactly one target from `queue`, `container`, and `script`. Select the room when creating the task.
 
 ## Test a container in Studio
 
@@ -75,6 +73,27 @@ meshagent scheduled-task add \
   --file container-task.yaml
 ```
 
+## Run a Python script
+
+```yaml
+version: v1
+kind: ScheduledTask
+schedule: 0 * * * *
+script:
+  type: python
+  source: |
+    import logging
+
+    async def run(args):
+        logging.info("Hourly check ran")
+```
+
+Save this as `script-task.yaml`, then run `meshagent scheduled-task add --room support --file script-task.yaml`. In Studio, choose **Run a Python Script** when creating a task.
+
+Scripts use the same Monty sandbox as room toolkits. The entrypoint defaults to `run` and receives an empty arguments object. Use `script.connections` for HTTP, `script.environment` for environment variables, and `script.run_as` for a service account and its OAuth scopes. Secret environment variables require `secrets:read`. Secret-backed connections require `secrets:proxy`. Room datasets and SQLite require the service account to have room access and the `rooms:connect` scope. The script can start while the room is stopped. Data operations may start room compute. [Room toolkit scripting](/services/deployment/room_toolkits)
+
+Set `once: true` to disable the script schedule after it queues its first run. The task and its run history remain available.
+
 ## Inspect and manage scheduled tasks
 
 List tasks:
@@ -95,7 +114,10 @@ List runs for a task:
 
 ```bash
 meshagent scheduled-task runs TASK_ID
+meshagent scheduled-task runs TASK_ID --output json
 ```
+
+Script runs report `succeeded` when execution finishes or `failed` if it fails. For failures, run history records `error_code`, a safe error message, and the exception type and source locations in `diagnostic.stack` when the sandbox provides a stack. In Studio, open **Runs** and select **View failure**. Stack details omit exception values and local variables.
 
 Delete a task:
 

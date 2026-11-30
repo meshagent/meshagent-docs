@@ -25,12 +25,12 @@ toolkit:
         import pyarrow as pa
 
         async def probe(args):
-            scope = {"project_id": args["project_id"], "room_name": args["room_name"]}
+            room = meshagent.room(project_id=args["project_id"], name=args["room_name"])
             run_id = args["run_id"]
             namespace = ["toolkit-probe", run_id]
-            datasets = meshagent.datasets.for_room(**scope)
-            sqlite = meshagent.sqlite.for_room(**scope)
-            files = meshagent.files.for_room(**scope)
+            datasets = room.datasets
+            sqlite = room.sqlite
+            files = room.files
             database = sqlite.database("probe", namespace=namespace)
 
             await database.create_database()

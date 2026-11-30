@@ -166,6 +166,25 @@ Set `iap: true` to protect the content with MeshAgent's identity-aware proxy. Th
 
 A route can mix service and content targets on different paths. Each individual path must set exactly one of `targetPort` or `targetContent`.
 
+## Call the room REST API from a site
+
+Set `targetContent.iap: true` on the signed-in site and point the SDK at the site's origin. The hostname selects the room and the browser sends the existing IAP cookie. Tool invocations use the caller's tool grants and can run while the room is stopped.
+
+```ts
+import { JsonContent, Meshagent } from "@meshagent/meshagent";
+
+const api = new Meshagent({ baseUrl: window.location.origin });
+const room = api.room();
+const result = await room.toolkit("reports").invoke(
+  "run",
+  new JsonContent({ json: { symbol: "ACME" } }),
+);
+```
+
+The same room client exposes `room.files`, `room.datasets`, `room.sqlite`, and `room.queue(name).send(message)`. The router serves these APIs under `/.well-known/meshagent/room` and checks the caller's grants for each request. Data and queue operations can start room compute. Keep these paths outside CDN caching.
+
+For files on a signed-in managed-agent site, use `api.agent().files`. Provide `{ name, projectId }` to `room()` or `agent()` when using the MeshAgent API hostname to select a resource explicitly.
+
 ## Mark the port as published
 
 In your service config, the HTTP port must be marked as published:
