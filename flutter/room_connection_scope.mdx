@@ -21,12 +21,14 @@ Use `useRoomConnection` from `@meshagent/meshagent-react`:
 
 ```tsx
 import { useRoomConnection } from "@meshagent/meshagent-react";
+import { RoomException } from "@meshagent/meshagent";
 
 export function RoomScreen() {
   const { client, state, error } = useRoomConnection({
     authorization: async () => {
       const resp = await fetch("/api/room-connection");
-      return await resp.json(); // { url, jwt }
+      if (!resp.ok) throw new RoomException("Room authorization failed", resp.status);
+      return await resp.json(); // { projectId, roomName, roomUrl, jwt }
     },
   });
 
@@ -92,6 +94,19 @@ class SampleWidget extends StatelessWidget {
 ```
 
 `RoomConnectionScope` manages authorization, connection state, reconnect behavior, and disposal for you.
+
+## Renewing authorization on reconnect
+
+The default React and Flutter room clients invoke `authorization` again before
+each reconnect. Return a freshly authorized room connection from your backend or
+authenticated MeshAgent account client. For example, Flutter account clients can
+use `authorization: () => api.connectRoom(projectId: projectId, roomName: roomName)`.
+The initial response is consumed once; it is not cached for later handshakes.
+
+`staticAuthorization` still returns the supplied token and cannot renew an expired
+token. If you provide a custom `roomClientFactory`, configure renewal in that
+factory. See [participant token expiration and reconnects](/rest_api/participant_tokens#expiration-and-reconnects)
+for issuer requirements, clock rules, and failure behavior.
 
 ## When to use which helper
 
