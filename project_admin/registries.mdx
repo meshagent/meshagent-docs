@@ -88,11 +88,15 @@ If the repository does not exist yet, create it with `meshagent registry create`
 
 ## Repository token scope
 
-A token issued for a repository grants only the requested pull or push actions on that exact repository. It does not grant access to sibling repositories, nested repositories, or other projects. Users with access to several repositories can request a token for each one.
+Repository tokens requesting both `pull` and `push` include pull access to every repository the caller can pull from in the selected project. The server checks each repository using the existing pull-access policy. Project inventory visibility alone does not grant image access. Each grant names one repository in the selected project.
 
-The automatic credential used by `meshagent build` is scoped to its output repository. If a build pulls a private base image from another repository, it needs a credential explicitly authorized for that source. Adding several credentials for the same registry is insufficient when the runtime selects only the first matching credential. Public base images and images from the selected output repository keep their existing behavior.
+Single-action requests are scoped to the selected repository. A combined request grants push access only to the selected repository. Existing project API-key authorization continues to apply.
 
-After deploying this scope restriction, previously issued repository tokens retain their original grants until expiration, at most one hour after issuance. Request a new token to use the narrower scope.
+This restores private base-image builds using the existing CLI and Builder. A build can pull an authorized private base image from one repository and push its output to another on the same registry using one automatically issued credential. No additional CLI flags, configuration files, or client update are needed. Unauthorized repositories remain inaccessible; a caller who cannot pull the base image must be granted access before requesting a new token.
+
+Anyone holding a combined token can pull all repositories included in it, even if a particular build only needs one base image.
+
+Tokens capture access at issuance and expire within one hour. Existing tokens keep their original grants until expiration; newly issued tokens reflect current permissions and repository membership. Request a fresh token after deployment or access changes.
 
 ## Related docs
 
