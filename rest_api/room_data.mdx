@@ -37,7 +37,7 @@ curl --fail-with-body --no-buffer \
 
 The SQLite example uses an existing database named `app` in the selected namespace. Direct queries and table searches return `application/vnd.apache.arrow.stream`. Read Arrow IPC record batches as they arrive. The response can stream without a `Content-Length` header. Table inspection uses the same media type and returns an Arrow schema.
 
-In Python, the SDK uses the API client's bearer credential by default. Pass `participant_token` to either `for_room()` factory to use a room participant token for that client.
+Bind the room once with `api.room(name=..., project_id=...)`. The room client uses the API client's bearer credential. Set `participant_token` when creating the room client to use a room participant credential for Datasets and SQLite.
 
 ```python
 from contextlib import aclosing
@@ -47,10 +47,10 @@ from meshagent.api import Meshagent
 
 async def stream_room_data(project_id: str, room_name: str):
     async with Meshagent() as api:
-        scope = {"project_id": project_id, "room_name": room_name}
-        datasets = api.datasets.for_room(**scope)
-        sqlite = api.sqlite.for_room(**scope).database("app", namespace=["team", "reports"])
-        files = api.files.for_room(**scope)
+        room = api.room(project_id=project_id, name=room_name)
+        datasets = room.datasets
+        sqlite = room.sqlite.database("app", namespace=["team", "reports"])
+        files = room.files
 
         async with aclosing(datasets.sql_stream(query="SELECT 42 AS value")) as rows:
             async for batch in rows:
@@ -63,7 +63,9 @@ async def stream_room_data(project_id: str, room_name: str):
         return await files.list_page(limit=10)
 ```
 
-TypeScript and Dart use `api.datasets.forRoom(...)` and `api.sqlite.forRoom(...)`. .NET uses `api.Datasets.ForRoom(...)` and `api.Sqlite.ForRoom(...)`. In Rust, import `meshagent::RoomDataClients` and use `api.datasets(authorization)?.for_room(...)` or `api.sqlite(authorization)?.for_room(...)`. Pass the full authorization header value in Rust.
+TypeScript uses `api.room({ name, projectId })`, Dart uses `api.room(name: name, projectId: projectId)`, and .NET uses `api.Room(name, projectId)`. In Rust, import `meshagent::{RestTarget, RoomRestData}`, configure the full authorization header with `with_authorization`, and use `api.room(RestTarget::named(name, project_id))?`. Access Datasets and SQLite from that room handle.
+
+On an IAP-protected room site, `new Meshagent({ baseUrl: window.location.origin }).room()` in TypeScript uses the site's signed-in session. The data clients send requests under `/.well-known/meshagent/room` on the same origin.
 
 ## Dataset routes
 

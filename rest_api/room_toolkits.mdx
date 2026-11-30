@@ -5,7 +5,7 @@ description: Discover and invoke deployed toolkit tools with typed content over 
 
 Use the MeshAgent API base URL to discover deployed toolkits and invoke them by name. These endpoints work while the room is stopped. Tools that use the [Datasets or SQLite REST API](./room_data) may start room compute.
 
-Send the [room participant token](./participant_tokens) as `Authorization: Bearer <token>`. Its `agents.use_tools` grant must be enabled. If `agents.allowed_toolkits` is present, it must include the toolkit name. The toolkit path segment is the service's `metadata.name`. URL-encode every path segment.
+Send an OAuth access token, project API key, or [room participant token](./participant_tokens) as `Authorization: Bearer <token>`. OAuth tokens need `rooms:connect` for the room. The participant grant or the caller's effective room role must allow `agents.use_tools`. If `agents.allowed_toolkits` is present, it must include the toolkit name. The toolkit path segment is the service's `metadata.name`. URL-encode every path segment.
 
 | Request | Result |
 | --- | --- |
@@ -15,20 +15,18 @@ Send the [room participant token](./participant_tokens) as `Authorization: Beare
 
 ## Invoke with typed content
 
-The SDK accepts standard room toolkit content objects. In Python the result is one `Content` or an async iterator of `Content`, just like `RoomClient.invoke`. A dict is shorthand for `JsonContent`.
+The SDK accepts standard room toolkit content objects. A call with one input item uses SSE by default and returns either one content item or a stream. A call with streamed input uses WebSocket by default. In Python, a dict is shorthand for `JsonContent`.
+
+In .NET, `Invoke` returns `RoomToolkitContentOutput` or `RoomToolkitStreamOutput`. Use `await foreach` over `Read()` for the streamed result. In Rust, match on `RoomToolkitOutput::Content` or `RoomToolkitOutput::Stream`. Use `RoomToolkitInput::Stream` to send streamed input through the same `invoke` method.
 
 ```python
 from meshagent.api import Meshagent
 from meshagent.api.messaging import BinaryContent, Content
 
-async with Meshagent(base_url=api_url) as client:
-    result = await client.invoke_room_toolkit(
-        project_id=project_id,
-        room_name=room_name,
-        participant_token=participant_token,
-        toolkit="reports",
-        tool="stream_report",
-        input=BinaryContent(data=b"first part", headers={"part": 1}),
+async with Meshagent(base_url=api_url, token=access_token) as client:
+    room = client.room(project_id=project_id, name=room_name)
+    result = await room.toolkit("reports").invoke(
+        "stream_report", BinaryContent(data=b"first part", headers={"part": 1}),
     )
     if isinstance(result, Content):
         print(result)
@@ -37,14 +35,20 @@ async with Meshagent(base_url=api_url) as client:
             print(chunk)
 ```
 
+For named rooms, the SDK sends the configured parent credential directly. The router checks any configured room admission controller when authorizing account credentials. To select a participant credential, set it on the room client. For a signed-in static site, [use the same-origin room client](../project_admin/routes#call-the-room-rest-api-from-a-site).
+
 On HTTP, use `Content-Type: application/vnd.meshagent.tool-content`. The body is one packed toolkit item. It starts with an unsigned 8-byte big-endian JSON header length, followed by the UTF-8 header and any attachment bytes. `Accept: text/event-stream` requests SSE. Without it, a single result uses the same packed format and a streaming tool returns HTTP 406. Supported types are `binary`, `empty`, `error`, `file`, `json`, `link`, and `text`.
 
 SSE uses `open`, `content`, `result`, and `close` events. Each event has a `content` header and binary and file events include a base64 `data` field. A streamed result starts with `open`, followed by its `content` events and `close`. A single result is sent as `result` followed by `close`. Consume each event as it arrives.
 
-For WebSocket calls, offer the `meshagent.toolkit.v1` subprotocol. Browser clients can also offer `meshagent-room.<participant-token>` to pass their credential. Send one packed content item, or send a `control` item with method `open`, then your input items and a `control` item with method `close`. The server uses the same framing for output. File and binary items contain raw bytes in each WebSocket message. Closing the input stream leaves the response stream open. Closing the connection cancels the invocation.
+For WebSocket calls, offer the `meshagent.toolkit.v1` subprotocol. Browser clients can also offer `meshagent-room.<token>` to pass their bearer credential. Send one packed content item, or send a `control` item with method `open`, then your input items and a `control` item with method `close`. The server uses the same framing for output. File and binary items contain raw bytes in each WebSocket message. Closing the input stream leaves the response stream open. Closing the connection cancels the invocation.
 
 ## Errors and telemetry
 
-Invalid input returns HTTP 400 before a stream opens. A missing toolkit or tool returns 404. A denied invocation returns 403 with `error.code` set to `permission_denied`. If a project and room both have an enabled toolkit with the same name, the invocation returns HTTP 409. Once a stream opens, a failed invocation sends a terminal `close` item with an `error` object containing `status`, `code`, and `message`. An `ErrorContent` item is ordinary content and can be followed by other items. A stream interrupted without a terminal item is incomplete.
+Before any toolkit output, HTTP requests return an HTTP error status and a JSON `error` object with `code` and `message`. For a valid toolkit WebSocket upgrade, the first application frame is a terminal `close` item carrying the same `code` and `message`, plus the HTTP-equivalent `status`. Authorization is checked before sending that frame, and the tool runs only if authorized. Invalid input uses `400 invalid_request`, an absent toolkit or tool uses `404 not_found`, a denied invocation uses `403 permission_denied`, and a duplicate toolkit name uses `409 conflict`. A proxy or network failure can prevent a WebSocket from reaching the router, in which case clients may only have a transport error.
 
-Invocations appear in service telemetry. Use the deployment ID with the [service logs, traces, and metrics endpoints](../services/deployment/deploy_services#view-service-telemetry).
+After a stream opens, a failed invocation sends a terminal `close` item with the same fields. An `ErrorContent` item is ordinary content and can be followed by other items. A stream interrupted without a terminal item is incomplete.
+
+Python exposes these fields as `RoomToolkitError.status_code` and `RoomToolkitError.error_code`. Rust exposes them as `MeshagentApiError::status_code()` and `MeshagentApiError::error_code()`.
+
+Invocations appear in service telemetry. Use `room.list_service_telemetry(service_id=deployment_id, signal="traces")` or select `logs` or `metrics`. [Service telemetry endpoints](../services/deployment/deploy_services#view-service-telemetry)

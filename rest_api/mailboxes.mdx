@@ -3,6 +3,31 @@ title: Mailboxes REST API
 description: Send email from a project mailbox with a SendGrid-style JSON request.
 ---
 
+## Send from an SDK
+
+Select the mailbox by address and project ID on your authenticated client. You can reuse the mailbox client for multiple sends.
+
+| SDK | Call |
+| --- | --- |
+| Python and room toolkit scripts | `await meshagent.mailbox(address, project_id=project_id).send(message)` |
+| TypeScript and JavaScript | `await meshagent.mailbox({ address, projectId }).send(message)` |
+| Dart | `await meshagent.mailbox(address: address, projectId: projectId).send(message)` |
+| .NET | `await meshagent.Mailbox(address, projectId).Send(message)` |
+| Rust | `meshagent.mailbox(address, project_id)?.send(&message).await?` |
+
+Configure Rust credentials with `MeshagentApiClient::with_authorization`. In the standalone JavaScript package, create a `MailboxesClient` and call `.mailbox({ address, projectId })` on it. Room toolkit scripts use the service account configured in `run_as`.
+
+The same mailbox handle exposes `list_deliveries()`, `get_delivery(delivery_id)`, and `list_delivery_events(delivery_id)`. Use a message ID from the send receipt to filter deliveries, then use a delivery ID to fetch that recipient's status or provider events.
+
+```python
+page = await mailbox.list_deliveries(message_id=receipt.messages[0].message_id)
+for delivery in page.deliveries:
+    events = await mailbox.list_delivery_events(delivery.id)
+    print(delivery.recipient, delivery.status, events.total)
+```
+
+Delivery tracking requires the `mailboxes:read` OAuth scope and the project's mailbox inventory permission. For toolkit scripts, configure both on the service account. [Delivery filters and response fields](./overview#delivery-status-api)
+
 ## Send a message
 
 ```http

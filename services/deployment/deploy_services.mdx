@@ -120,17 +120,17 @@ You can also select **New Service** and then **New Toolkit** in Studio to open a
 
 ### Use room data in a Python tool
 
-Monty provides a `meshagent` client in room toolkit functions. Use `datasets.for_room()`, `files.for_room()`, and `sqlite.for_room()` with the project ID and room name of the invocation. The clients use the REST endpoints with the caller's permissions. A denied operation raises `PermissionError`.
+Monty provides a `meshagent` client in room toolkit functions. Call `meshagent.room()` to access the datasets, files, and SQLite clients for the invocation’s room. The clients use the REST endpoints with the caller's permissions. A denied operation raises `PermissionError`.
 
 ```python
 import pyarrow as pa
 
 
 async def export_scores(args):
-    scope = {"project_id": args["project_id"], "room_name": args["room_name"]}
-    datasets = meshagent.datasets.for_room(**scope)
-    sqlite = meshagent.sqlite.for_room(**scope).database("analytics")
-    files = meshagent.files.for_room(**scope)
+    room = meshagent.room()
+    datasets = room.datasets
+    sqlite = room.sqlite.database("analytics")
+    files = room.files
 
     scores = await sqlite.sql(query="SELECT name, score FROM scores")
     assert isinstance(scores, pa.Table)
