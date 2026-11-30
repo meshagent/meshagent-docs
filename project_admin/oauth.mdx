@@ -9,7 +9,7 @@ Use them when you want users to sign in to your app through MeshAgent, then conn
 
 Project OAuth client management is controlled by the project OAuth-client roles: `oauth_client_creator`, `oauth_client_inventory`, and `oauth_client_manager`. Project admins receive those roles.
 
-Do not use OAuth clients for backend automation or CI. Use [API Keys](./api_keys) for that.
+For backend automation or CI, [API Keys](./api_keys) are the simpler option. Use `client_credentials` when an integration needs OAuth machine-to-machine authentication.
 
 You do not need an OAuth client for MeshAgent Studio, Powerboards, or normal CLI sign-in. Those flows use MeshAgent's built-in auth.
 
@@ -43,7 +43,8 @@ The client secret is only shown when the client is created. Store it in your bac
 
 - **Name**: a label for the app in MeshAgent Studio
 - **Redirect URIs**: the callback URLs MeshAgent can send users back to after sign-in
-- **Grant types**: the OAuth flows your app is allowed to use, such as `authorization_code`, `refresh_token`, or `client_credentials`
+- **Grant types**: the flows your app is allowed to use: `authorization_code`, `refresh_token`, and `client_credentials`.
+- **Service Account**: required for `client_credentials`. Select an account in this project or choose **Create service account**. User sign-in grants continue to act as the consenting user.
 - **Response types**: the response formats your app expects from the OAuth flow, such as `code`, `token`, or `id_token`
 - **Scopes**: the OAuth scopes returned in tokens for this client, such as `profile:read`, `rooms:connect`, `llm:invoke`, or `secrets:proxy`
 
@@ -61,6 +62,51 @@ For a typical app with a backend:
 - request the scopes your app actually needs
 
 After the user signs in, keep using your backend for room access. The backend should mint the [participant tokens](../rest_api/participant_tokens) your client uses to join rooms.
+
+## OAuth application access without user login
+
+Enable `client_credentials`, select a service account, and give that account the
+project/room permissions the application needs. Creating the binding, changing
+it, or changing the machine client's scopes requires the same project
+`api_key_creator` and `api_key_manager` authority as creating API keys, in addition
+to OAuth-client create/manage permission. OAuth-authenticated configuration calls
+also require the `developer` scope for this credential authority.
+
+The application exchanges its own client ID and secret at `POST /oauth/token`:
+
+```bash
+curl --user "$OAUTH_CLIENT_ID:$OAUTH_CLIENT_SECRET" \
+  --data-urlencode 'grant_type=client_credentials' \
+  --data-urlencode 'scope=project/YOUR_PROJECT_ID rooms:read' \
+  "$MESHAGENT_API_URL/oauth/token"
+```
+
+The requested scopes must be allowed by the client. The resulting token acts only
+as the bound service account; endpoint permission checks still apply. There is no
+browser login or user-consent step, and browser cookies never select this token's
+identity. The service account ID is configured once, not supplied in each token
+request. Keep the client secret in the backend.
+
+Use the response's `expires_in` to manage access-token expiration. The application
+can request another token with its client credentials. If `refresh_token` is also
+enabled, the returned refresh token can be exchanged by the same authenticated
+client and service-account binding. Disabling `client_credentials`, changing its
+service account or scopes, or rotating its secret revokes existing application
+tokens. Deleting the service account also stops application-token use. These
+configuration changes do not revoke that client's separate human-login tokens.
+
+REST create/update and the Python and Dart SDKs accept the optional
+`service_account_id` field. Omitting it on update preserves an existing binding;
+removing `client_credentials` clears the binding. A null binding cannot issue
+machine tokens. Existing clients that advertise `client_credentials` must be
+assigned a service account before that grant can issue tokens; their user-login
+flows remain available. Editing an unbound machine client requires selecting an
+account or removing the machine grant.
+
+The updated server requires migration `67_oauth_client_service_accounts.sql`.
+When enabled, the Helm migration hooks apply it before the server rolls out.
+The migration adds a nullable binding and database constraints. Assign service
+accounts to existing machine clients through Accounts or the OAuth-client API.
 
 ## REST API and SDKs
 
