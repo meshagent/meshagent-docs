@@ -176,6 +176,31 @@ If an existing transfer starts returning a permission-denied error after a serve
 
 See [API Scopes](../rest_api/api_scopes) and [Service YAML](../services/deployment/deploy_services).
 
+### Read-only agent toolkits
+
+Python and Rust dataset toolkits configured with `read_only=True` expose
+`execute_sql` for queries such as SELECT, joins, CTEs, and aggregations. Queries
+can access only the toolkit's configured tables in its namespace, subject to
+the hosting participant's dataset read grants. An empty configured table list
+allows constant queries but does not discover room tables.
+
+These toolkits use the server's `dataset.open_read_only_sql_query` endpoint.
+DataFusion validates the query plan before execution and rejects mutations,
+DDL, file exports, session statements, and multiple SQL statements. Query
+parameters and streaming results use the existing query handle lifecycle.
+
+Deploy the server update before updating agents that need read-only SQL. Against
+an older server, these SQL calls fail with an unsupported-tool error; the toolkit
+does not retry through an unrestricted endpoint. Existing count/search tools and
+writable toolkit behavior are unchanged.
+
+The Python SDK also exposes `room.datasets.open_read_only_sql_query`, which
+requires an explicit list of `SqlTableReference` objects, including each table's
+namespace and optional branch. Read results with `read_sql_query` and release the
+handle with `close_sql_query`. Read-only queries retain the plan prepared when
+the handle is opened, including a snapshot of any configured system operations
+table.
+
 ## API reference
 
 Use the methods below to manage room tables, rows, indexes, and search workflows. Most methods are asynchronous calls that you `await`; streaming helpers such as `sql_stream()`, `search_stream()`, and `watch_table()` return async iterators that you consume with `async for`.
