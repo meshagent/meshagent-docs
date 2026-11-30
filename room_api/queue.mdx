@@ -37,6 +37,32 @@ In practice:
 
 See [API Scopes](../rest_api/api_scopes) and [Service YAML](../services/deployment/deploy_services).
 
+## HTTP callbacks (Python)
+
+Use `await room.queues.create_webhook(name="crawl-results")` to obtain a `url`,
+`token`, and `expires_at` for a third-party callback. Configure the external service
+to POST JSON to the returned URL with `Authorization: Bearer <token>`.
+
+The server verifies the connection's queue-send permission. The returned token
+grants send-only access to that project, room, and queue, with no queue read/list
+or other room API permissions. It inherits the source credential's expiry, with no
+expiration when the source has none. `expires_at` is a Unix timestamp, or `None`
+when there is no expiration. Applicable session and API-key revocation bindings
+are retained in either case. Callbacks recheck authorization on delivery.
+A room recreated with the same name requires a new callback token.
+
+This requires an updated router and bearer-authenticated room connection. The
+router's existing `MESHAGENT_API_URL` must be public HTTPS and reachable by the
+external service. Callers need no new settings. The Firecrawl toolkit performs
+this setup automatically when explicit callback settings are omitted.
+
+Disconnecting the original connection does not invalidate an unexpired callback
+token. Expired or revoked credentials are rejected, including late deliveries.
+Requesting another credential does not update one already held by a provider;
+reconfigure or resubmit the job as appropriate and handle duplicate results if
+earlier callbacks were delivered. Firecrawl reports expiry while polling, and a
+completed provider crawl is not proof that all callbacks arrived.
+
 ## API reference
 
 Use the methods below to inspect queues, send JSON work items, and receive them from another participant or service in the same room.
