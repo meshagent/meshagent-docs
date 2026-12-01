@@ -1319,7 +1319,8 @@ Console.WriteLine(indexes);
 
 - **Description**: List historical versions of a table. Reads can target a specific `version` directly, and `restore` creates a new head version from an older snapshot.
 - **Methods**:
-  - `list_versions(table, branch=None)` → list of versions (`version`, `timestamp`, `metadata`) for the selected branch.
+  - `list_versions(table, branch=None)` → list of versions (`version`, `timestamp`, `metadata`) for the selected branch, ordered from oldest to newest. The SDK fetches this history in pages.
+  - When invoking `dataset.list_versions` directly, set `page_size` (1–500) to get a page ordered from newest to oldest. Pass the returned `next_before_version` as `before_version` on the next call, keeping the same table, namespace, and branch. A `null` cursor ends the listing. Omit `page_size` to request the legacy full-history response.
   - `search(table, branch=None, version=None)` → read a branch head or a specific historical version without any checkout step.
   - `restore(table, version, branch=None)` → restore a table branch to a prior version by creating a new head commit.
 - **Availability**: Python exposes `list_versions`, `search(..., version=...)`, `restore`, and dataset branch operations. TypeScript exposes `listVersions`, `restore`, and branch helpers. .NET exposes `ListVersions` and `Restore`. Dart currently exposes `listVersions`.
