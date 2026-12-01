@@ -45,12 +45,46 @@ SSE uses `open`, `content`, `result`, and `close` events. Each event has a `cont
 
 For WebSocket calls, offer the `meshagent.toolkit.v1` subprotocol. Browser clients can also offer `meshagent-room.<token>` to pass their bearer credential. Send one packed content item, or send a `control` item with method `open`, then your input items and a `control` item with method `close`. The server uses the same framing for output. File and binary items contain raw bytes in each WebSocket message. Closing the input stream leaves the response stream open. Closing the connection cancels the invocation.
 
+HTTP, SSE, and WebSocket invocations share the [room toolkit execution limits](../services/deployment/room_toolkits#execution-limits).
+If you set a client-side timeout, allow for the 120-second execution deadline and time to connect and receive the response.
+
 ## Errors and telemetry
 
-Before any toolkit output, HTTP requests return an HTTP error status and a JSON `error` object with `code` and `message`. For a valid toolkit WebSocket upgrade, the first application frame is a terminal `close` item carrying the same `code` and `message`, plus the HTTP-equivalent `status`. Authorization is checked before sending that frame, and the tool runs only if authorized. Invalid input uses `400 invalid_request`, an absent toolkit or tool uses `404 not_found`, a denied invocation uses `403 permission_denied`, and a duplicate toolkit name uses `409 conflict`. A proxy or network failure can prevent a WebSocket from reaching the router, in which case clients may only have a transport error.
+Before any toolkit output, HTTP requests return an HTTP error status and a JSON `error` object with `code` and `message`. For a valid toolkit WebSocket upgrade, the first application frame is a terminal `close` item carrying the same `code` and `message`, plus the HTTP-equivalent `status`. Authorization is checked before sending that frame, and the tool runs only if authorized. Malformed requests use `400 invalid_request`, an absent toolkit or tool uses `404 not_found`, a denied invocation uses `403 permission_denied`, and a duplicate toolkit name uses `409 conflict`. A proxy or network failure can prevent a WebSocket from reaching the router, in which case clients may only have a transport error.
 
 After a stream opens, a failed invocation sends a terminal `close` item with the same fields. An `ErrorContent` item is ordinary content and can be followed by other items. A stream interrupted without a terminal item is incomplete.
 
+When a single JSON input fails the tool's schema, HTTP returns
+`400 invalid_request`. WebSocket calls carry the same error on the terminal
+`close` frame. Both include a standard `ErrorContent` header in `error.content`,
+with code `1002` (`InvalidRequest`) and the failed schema constraint. The
+message omits the rejected value and is available without debug access. Python
+exposes the content as `RoomToolkitError.content`, and Rust exposes it as
+`MeshagentApiError::toolkit_error_content()`.
+
 Python exposes these fields as `RoomToolkitError.status_code` and `RoomToolkitError.error_code`. Rust exposes them as `MeshagentApiError::status_code()` and `MeshagentApiError::error_code()`.
+
+### Debug invocation failures
+
+On the named tool endpoint, send `X-MeshAgent-Toolkit-Debug: true` with the `Authorization: Bearer <token>` header. When the deployment's debug mode is off, the caller needs permission to update the toolkit's deployment in addition to permission to invoke it. This means room service update access for a room toolkit and project service manager access for a project toolkit. Callers with invocation access alone get the standard response.
+
+Python callers can pass `debug=True` to `toolkit.invoke(...)`. The CLI sends the header by default with `meshagent room agents invoke-tool --http`. Use `--no-debug` to omit the request. A service can also enable diagnostics for every authorized caller through the [toolkit debug annotation](../services/deployment/room_toolkits#request-debug-diagnostics).
+
+When debug diagnostics are available, the `error` object includes a `diagnostic` with the sanitized exception type and source frames. A failure before HTTP output keeps its error status. A terminal SSE or WebSocket `close` item puts the same diagnostic inside its `error` object alongside `status`.
+
+```json
+{
+  "error": {
+    "code": "tool_execution_failed",
+    "message": "Tool execution failed",
+    "diagnostic": {
+      "kind": "ValueError",
+      "stack": [{ "line": 9, "column": 4 }]
+    }
+  }
+}
+```
+
+Python exposes this as `RoomToolkitError.diagnostic`. Rust can format it with `MeshagentApiError::toolkit_diagnostic()`.
 
 Invocations appear in service telemetry. Use `room.list_service_telemetry(service_id=deployment_id, signal="traces")` or select `logs` or `metrics`. [Service telemetry endpoints](../services/deployment/deploy_services#view-service-telemetry)

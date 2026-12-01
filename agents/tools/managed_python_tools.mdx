@@ -47,8 +47,8 @@ connections:
 ```
 
 The entrypoint defaults to the tool's `name`. Set `entrypoint: main` to use a
-different function. The function must be async, accept one argument, and return
-JSON-serializable data. Each invocation starts with fresh script state.
+different function. The function must be async and accept one argument. Each
+invocation starts with fresh script state.
 
 ## Tool definition
 
@@ -57,17 +57,22 @@ JSON-serializable data. Each invocation starts with fresh script state.
 | `type` | `python`; this is the embedded function type supported by the managed runtime. |
 | `name` | Unique within the agent, at most 64 characters, and a Python identifier using ASCII letters, digits, and underscores. It cannot start with a digit. |
 | `description` | Text advertised to the model to explain when to call the tool. Defaults to an empty string; provide a useful description. |
-| `input_schema` | A strict JSON object schema for the function's one argument. See the schema rules below. |
+| `input_schema` | A JSON object schema for the function's one argument. See the schema rules below. |
 | `source` | Embedded Python source, from 1 byte to 64 KiB encoded as UTF-8. |
 | `entrypoint` | Optional async function name, with the same identifier rules as `name`. Defaults to `name`. |
 
 The runtime groups these functions in the `managed_python` toolkit. The model
-sees the name, description, and schema. It supplies one JSON object;
-MeshAgent calls the async entrypoint with that object and returns its JSON result
-to the model. Return strings, numbers, booleans, `None`, lists, or dictionaries
-containing JSON-compatible values. Printing captures logs for the local test
-result; it does not replace the function's return value. The deployed tool result
-contains the returned JSON value.
+sees the name, description, and schema. It supplies one JSON object and
+MeshAgent calls the async entrypoint with that object as a dictionary.
+
+You can return a JSON-compatible value or import a result type from
+`meshagent.api.messaging`, such as `TextContent`, `JsonContent`, `LinkContent`,
+`EmptyContent`, `ErrorContent`, or `FileContent`. Return a PDF with
+`FileContent(name="report.pdf", mime_type="application/pdf", data=pdf_bytes)`,
+or an image with the corresponding image MIME type and bytes. OpenAI Responses
+and Anthropic Messages pass supported PDFs and images to the model as
+attachments. The CLI displays file results with their MIME type and base64
+`data` field. Printing captures logs separately from the result.
 
 Use `context.caller.id` for the authenticated caller's identity and `context.on_behalf_of.id` for a verified delegated identity. Each principal is `None` when unavailable. A tool can raise `PermissionError` to report `permission_denied` and let the managed-agent turn continue.
 
@@ -79,25 +84,20 @@ language or library features with the exact source using `agent tools test`.
 
 ## Schemas
 
-The schema is sent as a strict function-tool schema and validates arguments before
-execution. Every object, including nested objects, must set
-`additionalProperties: false` and list every property in `required`. Represent
-optional values with nullable types, such as `type: [string, "null"]`.
-Local `$defs` references and nested `anyOf` schemas are supported. Remote schema
-references and a root `anyOf` are rejected. Annotations in the Python source do not
-generate the schema.
+Use a JSON Schema Draft 2020-12 object schema. Put only mandatory
+properties in `required`. Omit `additionalProperties` to allow extra fields or
+set it to `false` to reject them. References must resolve within the schema
+document. Annotations in the Python source do not generate the schema.
 
-The accepted schema keywords are:
+MeshAgent validates the JSON arguments before running the script. An invalid
+call returns error content to the agent with the failed constraint and, when
+available, its JSON Pointer. The CLI displays the validation message even with
+`--no-debug`.
 
-| Purpose | Keywords |
-| --- | --- |
-| Types and descriptions | `type`, `title`, `description` |
-| Objects and arrays | `properties`, `required`, `additionalProperties`, `items`, `minItems`, `maxItems` |
-| Reuse and alternatives | `$defs`, local `$ref`, nested `anyOf` |
-| Value constraints | `enum`, `const`, `format`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` |
-
-Other keywords, including `$schema`, `allOf`, `oneOf`, `minLength`, and
-`maxLength`, are rejected by the current strict-schema validator.
+When using OpenAI, MeshAgent enables constrained tool argument generation for
+schemas that pass its strict-mode compatibility check. For other schemas,
+OpenAI generates arguments in best-effort mode and MeshAgent still validates
+them against the supplied schema.
 
 ## HTTP and optional secrets
 
@@ -258,6 +258,20 @@ deploy the spec and does not require tests or fixtures inside the file. Output i
 JSON containing `result`, captured `logs`, and HTTP request summaries. Invalid
 arguments, Python errors, and timeouts fail the command with a nonzero exit code.
 
+The local runner sets `context.caller` to the identity authenticated by the CLI.
+When you run the test without signing in, `context.caller` is `None`. Local
+tests have no room participant or delegated caller.
+
+The Python and Rust CLIs show sanitized tool diagnostics on stderr by default.
+Use the exception type and source positions to find the failing line in the
+tool's `source` block. Pass `--no-debug` to show the error code and message
+alone. Local tests use the same failure codes as
+[room toolkits](../../services/deployment/room_toolkits#request-debug-diagnostics).
+A `PermissionError` reports `permission_denied`, invalid tool arguments report
+`invalid_request`, and other unhandled script errors report
+`tool_execution_failed`. The debug flag applies to the local test and requires
+no deployment management permission.
+
 HTTP requests are live and can change data. Secret-backed local tests use your
 current CLI identity and its proxy permissions. They do not impersonate the
 deployed agent's service account. Use `--allow-private-http` only when testing
@@ -277,11 +291,20 @@ Alternatively, set `MESHAGENT_MONTY_BIN` to its executable for the Rust CLI.
 
 ## Execution limits
 
-Each invocation has a 30-second total deadline, a 10-second interpreter execution
-budget per feed, a 64 MiB sandbox memory limit, and at most 32 HTTP calls. Each
-request has a 15-second timeout. HTTP request data, response bodies, and returned
-JSON are limited to 1 MiB; captured logs are capped at 16 KiB. Source is limited to
-64 KiB per tool.
+Each tool invocation has a 64 MiB sandbox memory limit and a 120-second
+wall-clock execution deadline. Time spent waiting on HTTP counts toward the
+deadline.
+
+Deployed tools and Rust CLI tests allow 10 seconds of active interpreter
+execution per feed, including execution after each resume. Python CLI tests
+allow up to 30 seconds per feed and 10 seconds per uninterrupted interpreter
+turn. A feed is one submission of code to Monty. It can pause for a host call
+and resume when the result is ready.
+
+A tool can make up to 32 HTTP calls. Each request has a 15-second timeout within
+the invocation deadline. HTTP request data, response bodies, and returned JSON
+are limited to 1 MiB. Captured logs are capped at 16 KiB, and source is limited
+to 64 KiB per tool.
 
 ## Run the local managed-agent end-to-end suite
 

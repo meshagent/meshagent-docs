@@ -23,7 +23,15 @@ async def report(input):
     yield BinaryContent(data=b"\x00\xff", headers={"part": 1})
 ```
 
-Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `TextContent`, and `EmptyContent`. Use `BinaryContent` for bytes. Each item can contain up to 1 MiB of content, and the invocation uses the Monty execution deadline. A streaming client can receive `ErrorContent` as an ordinary item. A raised exception ends the invocation.
+Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `TextContent`, and `EmptyContent`. Use `BinaryContent` for bytes. A streaming client can receive `ErrorContent` as an ordinary item. A raised exception ends the invocation.
+
+## Execution limits
+
+Each tool invocation has a **64 MiB sandbox memory limit** and a **120-second wall-clock execution deadline**. The deadline includes time spent waiting on HTTP or room data operations and streaming content. Each submission of code to Monty has a 10-second active interpreter budget, summed across resumes after host calls.
+
+Each HTTP request has a 15-second timeout within the invocation deadline. The 1 MiB content limit applies to each toolkit result item, including each item in a stream.
+
+Rust-backed Arrow values have a separate 32 MiB budget per invocation. Dataset and SQLite query results collected into a single table are capped at 16 MiB. Batch streams are subject to the Arrow value budget.
 
 ## Use the room clients in a tool
 
@@ -37,7 +45,7 @@ Monty provides `context` as a global. `context.caller` identifies the authentica
 
 | How the tool is called | Where `name` comes from |
 | --- | --- |
-| Direct REST call with a user's OAuth access token | `context.caller.name` is the email from the user's MeshAgent account profile if the project has a room admission controller configured. Otherwise it is `None`. |
+| Direct REST call with a user's OAuth access token | `context.caller.name` is the email from the user's MeshAgent account profile. |
 | Direct REST call with a service-account OAuth access token | `context.caller.name` is the authenticated service account's IAM email. |
 | Direct REST call with a project API key | `context.caller.name` is `None`. |
 | Room Protocol or REST call with a participant token without delegation | When the router can resolve a caller principal, `context.caller.name` is copied from the signed token's `name` field. Standard user room connections and signed-in site sessions use the user's account email. A standard room connection with a project API key uses `api-key`. An explicitly minted token can use the participant name supplied at issuance. |
@@ -83,7 +91,7 @@ meshagent service validate --file toolkit.yaml
 meshagent service create --file toolkit.yaml --project-id "$PROJECT_ID" --room "$ROOM_NAME"
 ```
 
-Discover the tool and invoke it over HTTP. The CLI obtains the room credential from your signed-in session.
+Discover the tool and invoke it over HTTP. With a signed-in user session, the tool sees your account ID and email in `context.caller`. The Room Protocol invocation also supplies your room participant ID.
 
 ```bash
 meshagent room agents list-toolkits --project-id "$PROJECT_ID" --room "$ROOM_NAME" --http
@@ -112,12 +120,43 @@ meshagent service update --id "$SERVICE_ID" --file toolkit.yaml \
 Use the service deployment ID from `meshagent service list` to inspect telemetry for either transport.
 
 ```bash
-meshagent service logs "$SERVICE_ID" --project-id "$PROJECT_ID" --room "$ROOM_NAME"
+meshagent service logs "$SERVICE_ID" --project-id "$PROJECT_ID" --room "$ROOM_NAME" --attrs
 meshagent service traces "$SERVICE_ID" --project-id "$PROJECT_ID" --room "$ROOM_NAME" --attrs
 meshagent service metrics "$SERVICE_ID" --project-id "$PROJECT_ID" --room "$ROOM_NAME"
 ```
 
-The probe writes a `Round-trip complete` log. The trace contains a toolkit invocation span and child spans for the REST calls. For a permission failure, check the caller's tool and data grants. In Studio, open the toolkit service's options menu and choose **View Telemetry** to see the same signals. These commands use the service deployment ID without a session ID. See [Observability](../../observability/overview).
+The probe writes a `Round-trip complete` log. Each invocation has a `toolkit.invoke` span and child spans for the REST calls. In Studio, open the service's options menu and choose **View Telemetry** to see the same signals. These views use the service deployment ID without a session ID. See [Observability](../../observability/overview).
+
+A raised `PermissionError` returns `permission_denied` over HTTP. An unhandled script error returns `tool_execution_failed`. When a stream has started, the failure arrives in its terminal frame, after any results already delivered. The CLI prints invocation failures to stderr and exits nonzero. Check the caller's tool and data grants for permission failures.
+
+For a script failure, find the failed `toolkit.invoke` span or the corresponding error log for that tool and timestamp. The diagnostic includes the exception type and available source line and column numbers. Open the deployed tool source at those locations. A caught exception can be logged with an explicit message that avoids credentials, request bodies, and user data.
+
+JSON arguments use [JSON Schema Draft 2020-12](../../agents/tools/managed_python_tools#schemas).
+List mandatory fields in `required` and leave optional fields out of that list.
+A single JSON input that fails validation returns `invalid_request` with the
+failed constraint. HTTP and WebSocket errors include the standard
+`ErrorContent` header. The CLI shows the message with or without `--debug`.
+For streamed input, the script handles validation of individual content items.
+
+### Request debug diagnostics
+
+The CLI requests debug diagnostics by default and prints them to stderr when available. Use `--no-debug` to opt out of the request. A caller without the required management access still gets the regular invocation result or error. Use `--http` with an account credential to check project service manager access for a project toolkit. Over Room Protocol, a room toolkit checks the active participant's room admin grant.
+
+```bash
+meshagent room agents invoke-tool --http --project-id "$PROJECT_ID" --room "$ROOM_NAME" \
+  --toolkit room-data-probe --tool probe --arguments "$ARGS"
+```
+
+Enable diagnostics for everyone who can invoke a test deployment by adding this annotation to its service spec. With the annotation enabled, the deployment supplies diagnostics even when the CLI uses `--no-debug`.
+
+```yaml
+metadata:
+  name: room-data-probe
+  annotations:
+    meshagent.toolkit.debug: "true"
+```
+
+Debug mode adds sanitized exception types and source positions to invocation failures. The status and error code still report a failure. A tool can return or yield `ErrorContent` for an application-level error that the caller should handle as a result item.
 
 When finished, remove the test toolkit deployment.
 
