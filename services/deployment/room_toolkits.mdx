@@ -31,7 +31,21 @@ In Monty, `meshagent.room()` selects the invocation's room and exposes `room.dat
 
 Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas, arrays, and scalars. Dataset and SQLite results can go directly into writes, and `async for` reads streamed results batch by batch. Convert Arrow objects to JSON-compatible values for the tool's final result. Files support streaming uploads and downloads. Whole-file `download()` and byte-buffer uploads have a 1 MiB limit in Monty.
 
-`context.caller` identifies the authenticated caller. `context.on_behalf_of` identifies the verified delegated principal when supplied. Each principal has an `id`, a `type` of `user`, `service_account`, or `agent`, and optional `name` and `participant_id`. Either principal field can be `None`.
+## Caller context
+
+Monty provides `context` as a global. `context.caller` identifies the authenticated caller. `context.on_behalf_of` identifies the verified delegated principal when supplied. Each principal has an `id`, a `type` of `user`, `service_account`, or `agent`, and optional `name` and `participant_id`. Either principal field can be `None`.
+
+| How the tool is called | Where `name` comes from |
+| --- | --- |
+| Direct REST call with a user's OAuth access token | `context.caller.name` is the email from the user's MeshAgent account profile if the project has a room admission controller configured. Otherwise it is `None`. |
+| Direct REST call with a service-account OAuth access token | `context.caller.name` is the authenticated service account's IAM email. |
+| Direct REST call with a project API key | `context.caller.name` is `None`. |
+| Room Protocol or REST call with a participant token without delegation | When the router can resolve a caller principal, `context.caller.name` is copied from the signed token's `name` field. Standard user room connections and signed-in site sessions use the user's account email. A standard room connection with a project API key uses `api-key`. An explicitly minted token can use the participant name supplied at issuance. |
+| Call with a participant token that delegates through a project API key | `context.caller.name` is the IAM email of the service account behind the key. `context.on_behalf_of.name` is the delegated user's account email or the delegated service account's email, recorded in the token's `name` field at issuance. |
+
+MeshAgent derives the caller's service-account IAM email as `<account-name>@service.<project-key>.<api-domain>` from the account record, its project, and the configured API domain. The caller's `name` is `None` if that email is unavailable.
+
+If the router cannot resolve a caller principal from a participant token, `context.caller` is `None` even when the token has a `name`. Use the principal's `type` and `id` to identify it across calls. See [how participant tokens are issued](../../rest_api/participant_tokens#how-tokens-are-issued).
 
 ## Send email from a tool
 
