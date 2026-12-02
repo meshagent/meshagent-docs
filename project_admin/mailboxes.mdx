@@ -26,6 +26,12 @@ meshagent mailbox create --address alerts@mail.meshagent.com
 
 Deleting an inbound room clears the route. You can still send from the mailbox or attach it to another room.
 
+## Require sender verification
+
+Enable **Require sender verification** in Studio when creating or editing a mailbox that routes incoming email. With it enabled, external email needs either SPF verification for its SMTP sender matching the `From` address, or a valid DKIM signature from the `From` domain that covers the destination in `To` or `Cc`. Forwarded messages and blind copies can be rejected if they no longer meet either check. Mail submitted with a MeshAgent SMTP credential scoped to the destination room and queue can still be delivered.
+
+The setting is off by default, including for existing mailboxes. With it off, MeshAgent uses the SMTP sender address as supplied by the sending server. That address can be forged. A private mailbox also checks that the sender is a MeshAgent user with mail access to the room. A public mailbox accepts external senders without a room membership check. Sender verification applies independently of the Public setting.
+
 ## Inspect and manage mailboxes
 
 ```bash
