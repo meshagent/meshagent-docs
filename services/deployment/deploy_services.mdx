@@ -14,11 +14,14 @@ In MeshAgent, you can deploy services project-wide or to specific rooms. A servi
 
 ## Deploy services, files, and sites together
 
-Add `.meshagent/deploy.yaml` to your project to deploy to an existing room in one command. Set `version: v1` and `kind: Deployment` and include at least one of `services`, `files`, or `sites`. Entries are applied in manifest order within each list.
+Add `.meshagent/deploy.yaml` to your project to deploy to an existing room in one command. Set `version: v1` and `kind: Deployment` and include at least one of `sqlite`, `services`, `files`, or `sites`. Entries are applied in manifest order within each list.
 
 ```yaml
 version: v1
 kind: Deployment
+sqlite:
+  - database: app
+    migrations: ./migrations/
 services:
   - file: ./worker.yaml
   - directory: ./toolkits
@@ -40,10 +43,12 @@ meshagent deploy . --room docs
 
 The project directory is `PATH`, or the current directory when you omit `PATH`. Deploy selects the active project unless you set `--project-id`. Set `--room` or `MESHAGENT_ROOM` to select the target. `meshagent deploy describe` previews the manifest locally. If it has a `predeploy` hook, the preview shows the declared sources so you can inspect the plan before building.
 
-Local paths are relative to the project directory. Deploy validates local inputs, syncs files, creates or updates services, and then publishes sites. Use the [container image deploy workflow](./deploy_web_app) for Dockerfile builds and `ServiceTemplate` manifests.
+Local paths are relative to the project directory. Deploy validates local inputs, applies SQLite migrations, syncs files, creates or updates services, and then publishes sites. Use the [container image deploy workflow](./deploy_web_app) for Dockerfile builds and `ServiceTemplate` manifests.
 
 | Entry | Field | Behavior |
 | --- | --- | --- |
+| `sqlite` | `database` | Names a SQLite database in the target room. Deploy creates it if needed. Use each database name once. |
+| `sqlite` | `migrations` | Loads a SQL file or a directory of immediate `.sql` files in filename order. |
 | `services` | `file` | Loads one `kind: Service` file, including a room toolkit. |
 | `services` | `directory` | Loads immediate `.yaml` and `.yml` files in filename order. |
 | `files` | `source` | Syncs the contents of a local directory. |
@@ -61,6 +66,12 @@ Sync skips byte-identical files. Deletion requires an explicit directory below t
 Deploy uploads a site revision before switching its route and reuses the current revision when the files match. Existing routes must belong to this room and be managed by a prior site deployment. Prior revisions remain in the reserved `meshagent-sites/` directory. See [content routes and IAP](../../project_admin/routes#serve-room-content-directly).
 
 `--wait` is the default. Deploy verifies saved service definitions, enabled toolkit discovery, and saved routes. Use `--no-wait` to skip these verification reads. Uploads, resource updates, and local scripts still finish before the command returns.
+
+### SQLite migrations
+
+Use one SQL statement per UTF-8 file. Name files in execution order, such as `001_create_tasks.sql` and `002_add_due_date.sql`. Each statement and its ledger entry commit together. Deploy skips files that the selected database has already applied and stops if the contents of an applied file change. Add a new numbered file to make a schema change.
+
+Deploy runs migrations with the CLI caller's SQLite permissions in the target room. A migration failure stops the deploy before services or sites are updated. Previously committed migrations remain applied. The [SQLite permissions and batch documentation](../../room_api/sqlite) describes the statements and grants supported by the room.
 
 ### Build and project scripts
 
