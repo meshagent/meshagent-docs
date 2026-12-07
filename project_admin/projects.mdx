@@ -7,7 +7,9 @@ Projects are the top-level workspace in MeshAgent.
 
 A project owns your [rooms](../room_api/overview), [deployed services](../services/deployment/deploy_services), [API keys](./api_keys), [OAuth clients](./oauth), [integrations](./integrations), [routes](./routes), [mailboxes](./mailboxes), [feeds](./feeds), [scheduled tasks](./scheduled_tasks), [billing and usage](./billing), and [membership](./project_roles).
 
-First run `meshagent setup` to sign in, or continue with the current account if you are already signed in, then choose or create a project and activate that project from the CLI. If Codex or Claude are installed, setup can also configure them to use MeshAgent for the active project, reuse or update existing MeshAgent integrations, or remove them later. For the full command surface, see [MeshAgent CLI](../reference/meshagent_cli_help).
+Run `meshagent setup` to sign in and choose or create a project. Setup requires a positive project balance before continuing. If the project needs funding, redeem an offer code in the terminal or use the checkout link to buy credits by card. You can open the link from setup or copy it to a browser on another device. Setup checks the project balance automatically while you complete checkout.
+
+If Codex or Claude are installed, setup can also configure them to use MeshAgent for the active project, reuse or update existing MeshAgent integrations, or remove them later. See the [CLI reference](../reference/meshagent_cli_help).
 
 By default MeshAgent provides OpenAI and Anthropic access for the project through MeshAgent-managed routing. Use [Integrations](./integrations) only when you want to switch the project to your own provider accounts or override the upstream base URLs.
 
@@ -25,6 +27,15 @@ Create a project:
 
 ```bash
 meshagent project create my-project
+```
+
+Pass `--offer-code CODE` to redeem a code when you create a project. On an existing project, users with the Billing Manager role can use `meshagent project billing` to view the available balance, redeem an offer code at a hidden prompt, or open checkout. `open` prints the link and opens the credit purchase page in a browser. Use `--add-card` to open the payment method page or `--print-only` to get the link for another device. These commands use the active project when you omit `--project-id`.
+
+```bash
+meshagent project billing balance --project-id PROJECT_ID
+meshagent project billing redeem --project-id PROJECT_ID
+meshagent project billing open --project-id PROJECT_ID
+meshagent project billing open --project-id PROJECT_ID --add-card
 ```
 
 List the projects you can access:

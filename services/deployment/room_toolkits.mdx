@@ -7,6 +7,8 @@ import RoomToolkit from "/snippets/examples/cli/room-toolkit/toolkit.mdx"
 
 A room toolkit publishes named tools through a `Service` spec. Each Python tool runs in Monty. Set `metadata.name` to choose the public toolkit name, and put each function under `toolkit.tools` with `type: python`, an input schema for JSON arguments, and its Python source. The function name matches the tool name unless you set `entrypoint`.
 
+To publish a toolkit and its browser UI together, list the toolkit under `services` and the signed-in site under `sites` in a `Deployment` manifest. The `meshagent create --focus web-app` sample uses this configuration for a SQLite todo list. See [Deploy services, files, and sites together](./deploy_services#deploy-services-files-and-sites-together).
+
 Room and project service deployments are available through the [Room Toolkits REST API](../../rest_api/room_toolkits). The HTTP endpoint can invoke a deployed toolkit while the room is stopped. Calls to Datasets and SQLite use room compute and may start the room. Files use persistent storage directly. See the [Datasets and SQLite REST API](../../rest_api/room_data) and the [Files REST API](../../rest_api/files).
 
 ## Return or stream content
@@ -35,7 +37,9 @@ Rust-backed Arrow values have a separate 32 MiB budget per invocation. Dataset a
 
 ## Use the room clients in a tool
 
-In Monty, `meshagent.room()` selects the invocation's room and exposes `room.datasets`, `room.sqlite`, and `room.files`. The executor applies the caller's grants. A denied client operation raises `PermissionError`. Use `toolkit.connections`, `toolkit.environment`, and `toolkit.run_as` for [configured HTTP requests and secrets](../../agents/tools/managed_python_tools).
+In Monty, `meshagent.room()` selects the invocation's room. Set `toolkit.run_as.email` to run all room operations under that service account. Give the account the required permissions in the room and include the applicable OAuth scopes in `toolkit.run_as.scopes`. For example, use `rooms:connect` for room data access and `rooms:files.read` to download room files.
+
+Without `toolkit.run_as`, the room clients use the invoker's grants. In both cases, the invoker needs permission to call the tool, and `context.caller` identifies the invoker. A denied client operation raises `PermissionError`. The configured service account also supplies credentials for [secret-backed HTTP and secret environment variables](../../agents/tools/managed_python_tools).
 
 Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas, arrays, and scalars. Dataset and SQLite results can go directly into writes, and `async for` reads streamed results batch by batch. Convert Arrow objects to JSON-compatible values for the tool's final result. Files support streaming uploads and downloads. Whole-file `download()` and byte-buffer uploads have a 1 MiB limit in Monty.
 
