@@ -19,7 +19,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `version`: Print the version
-* `setup`: Perform initial login and project activation.
+* `setup`: Sign in, activate a project, and fund it...
 * `auth`: Authenticate to meshagent
 * `project`: Manage or activate your meshagent projects
 * `service-account`: Manage service accounts for your project
@@ -30,6 +30,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `config`: Read MeshAgent deployment configuration
 * `doctor`: Inspect the current directory for...
 * `create`: Create a minimal deployable project.
+* `run`: Run a script from .meshagent/deploy.yaml.
 * `session`: Inspect recent sessions and events
 * `ask`: Send a one-shot LLM prompt.
 * `launch`: Launch supported CLI apps through MeshAgent.
@@ -47,7 +48,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `custom-domain`: Manage custom domains for project routes
 * `registry`: Manage registries for your project
 * `build`: Build a container image inside a room.
-* `deploy`: Create or update a room service from an...
+* `deploy`: Deploy services, files, sites, or images.
 * `scheduled-task`: Manage scheduled tasks for your project
 * `meeting-transcriber`: Join a meeting transcriber to a room
 * `port`: Forward a container port to localhost
@@ -73,7 +74,7 @@ $ meshagent version [OPTIONS]
 
 ## `meshagent setup`
 
-Perform initial login and project activation.
+Sign in, activate a project, and fund it if needed.
 
 **Usage**:
 
@@ -194,6 +195,7 @@ $ meshagent project [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
+* `billing`: View project credit and manage billing.
 * `create`: Create a new MeshAgent project.
 * `list`: List projects and mark the currently...
 * `get`: Get a MeshAgent project.
@@ -202,6 +204,77 @@ $ meshagent project [OPTIONS] COMMAND [ARGS]...
 * `get-llm-router-config`: Get the complete LLM router configuration...
 * `set-llm-router-config`: Validate and replace allowedModels, apps,...
 * `activate`: Set the active project for subsequent CLI...
+
+### `meshagent project billing`
+
+View project credit and manage billing.
+
+**Usage**:
+
+```console
+$ meshagent project billing [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `balance`: Show the project's available credit in USD.
+* `redeem`: Redeem an offer code for project credit.
+* `open`: Print and open the project's checkout URL.
+
+#### `meshagent project billing balance`
+
+Show the project&#x27;s available credit in USD.
+
+**Usage**:
+
+```console
+$ meshagent project billing balance [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+#### `meshagent project billing redeem`
+
+Redeem an offer code for project credit.
+
+**Usage**:
+
+```console
+$ meshagent project billing redeem [OPTIONS] [CODE]
+```
+
+**Arguments**:
+
+* `[CODE]`: Offer code. Omit it for a hidden prompt.
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+#### `meshagent project billing open`
+
+Print and open the project&#x27;s checkout URL.
+
+**Usage**:
+
+```console
+$ meshagent project billing open [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--print-only`: Print the URL without launching a browser.
+* `--add-card`: Link to adding a payment method.
+* `--help`: Show this message and exit.
 
 ### `meshagent project create`
 
@@ -219,6 +292,7 @@ $ meshagent project create [OPTIONS] NAME
 
 **Options**:
 
+* `--offer-code TEXT`: Redeem a code during creation.
 * `--help`: Show this message and exit.
 
 ### `meshagent project list`
@@ -1336,8 +1410,27 @@ $ meshagent create [OPTIONS] [PATH]
 **Options**:
 
 * `-l, --language TEXT`: Template language for non-interactive use. Supported: python, javascript, typescript, react, dotnet, dart/flutter.
-* `--focus TEXT`: Project focus for non-interactive use. Use stable IDs: webserver (Web App), backend-agent (Agent Toolkit), chatbot (OpenAI Chatbot), chatbot-anthropic (Anthropic Chatbot), chatbot-ui (Agent UI), room-chat (Room Chat), room-workspace (Room Workspace), or contact-form (Contact Form), task-queue-dashboard (Task Queue Dashboard), telegram-channel (Telegram Channel), slack-channel (Slack Channel), twilio-channel (Twilio Channel), or whatsapp-channel (WhatsApp Channel).
+* `--focus TEXT`: Project focus for non-interactive use. Use stable IDs: website (public HTML/CSS), web-app (SQLite Todo App), webserver (Web App), backend-agent (Agent Toolkit), chatbot (OpenAI Chatbot), chatbot-anthropic (Anthropic Chatbot), chatbot-ui (Agent UI), room-chat (Room Chat), room-workspace (Room Workspace), or contact-form (Contact Form), task-queue-dashboard (Task Queue Dashboard), telegram-channel (Telegram Channel), slack-channel (Slack Channel), twilio-channel (Twilio Channel), or whatsapp-channel (WhatsApp Channel).
 * `--interactive / --no-interactive`: Run or bypass the interactive template picker. Defaults to interactive when attached to a TTY and language or focus is missing.
+* `--ignore-scripts`: Skip the template&#x27;s postcreate script.
+* `--help`: Show this message and exit.
+
+## `meshagent run`
+
+Run a script from .meshagent/deploy.yaml.
+
+**Usage**:
+
+```console
+$ meshagent run [OPTIONS] [NAME]
+```
+
+**Arguments**:
+
+* `[NAME]`: Script name. Omit it to list scripts.
+
+**Options**:
+
 * `--help`: Show this message and exit.
 
 ## `meshagent session`
@@ -2485,6 +2578,7 @@ $ meshagent agent storage [OPTIONS] COMMAND [ARGS]...
 
 * `exists`: Check whether a path exists in room or...
 * `cp`: Copy local, room or agent files, including...
+* `sync`: Sync a local directory to room or agent...
 * `get`: Print a local, room or agent text file.
 * `rm`: Remove local, room or agent files;...
 * `ls`: List local, room or agent files, with...
@@ -2532,6 +2626,29 @@ $ meshagent agent storage cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
 * `-r, --recursive`: Include directories recursively
+* `--help`: Show this message and exit.
+
+#### `meshagent agent storage sync`
+
+Sync a local directory to room or agent files.
+
+**Usage**:
+
+```console
+$ meshagent agent storage sync [OPTIONS] SOURCE_PATH DEST_PATH
+```
+
+**Arguments**:
+
+* `SOURCE_PATH`: Local source directory.  [required]
+* `DEST_PATH`: Room or agent destination URL.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
+* `--agent TEXT`: Managed agent name
+* `--delete`: Remove extra files inside the destination.
 * `--help`: Show this message and exit.
 
 #### `meshagent agent storage get`
@@ -2758,6 +2875,7 @@ $ meshagent files [OPTIONS] COMMAND [ARGS]...
 
 * `exists`: Check whether a path exists in room or...
 * `cp`: Copy local, room or agent files, including...
+* `sync`: Sync a local directory to room or agent...
 * `get`: Print a local, room or agent text file.
 * `rm`: Remove local, room or agent files;...
 * `ls`: List local, room or agent files, with...
@@ -2805,6 +2923,29 @@ $ meshagent files cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
 * `-r, --recursive`: Include directories recursively
+* `--help`: Show this message and exit.
+
+### `meshagent files sync`
+
+Sync a local directory to room or agent files.
+
+**Usage**:
+
+```console
+$ meshagent files sync [OPTIONS] SOURCE_PATH DEST_PATH
+```
+
+**Arguments**:
+
+* `SOURCE_PATH`: Local source directory.  [required]
+* `DEST_PATH`: Room or agent destination URL.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
+* `--agent TEXT`: Managed agent name
+* `--delete`: Remove extra files inside the destination.
 * `--help`: Show this message and exit.
 
 ### `meshagent files get`
@@ -3807,7 +3948,9 @@ $ meshagent build [OPTIONS] PATH
 
 ## `meshagent deploy`
 
-Create or update a room service from an image, optionally building it first. The target room must already exist. If .meshagent/deploy.yaml exists, deploy prompts for template values in TUI mode and saves them to .meshagent/values.yaml. Use `meshagent deploy describe` to inspect the local deploy spec. Happy path for a Dockerfile app: run &#x27;meshagent deploy PATH --room &lt;room&gt; --tag &lt;tag&gt; --public --domain &lt;domain&gt;&#x27;. Use &#x27;meshagent config get domains.pages&#x27; to find the pages domain for --domain. If PATH does not include a Dockerfile yet, create a minimal Dockerfile in the app directory first or create one elsewhere in PATH and pass it with --file.
+Deploy services, files, sites, or images.
+
+The target room must already exist. Use a Deployment manifest for services, files, and sites, or --tag for a container image. A ServiceTemplate can prompt for template values in TUI mode and save them to .meshagent/values.yaml. Use `meshagent deploy describe` to inspect .meshagent/deploy.yaml. Happy path for a Dockerfile app: run &#x27;meshagent deploy PATH --room &lt;room&gt; --tag &lt;tag&gt; --public --domain &lt;domain&gt;&#x27;. Use &#x27;meshagent config get domains.pages&#x27; to find the pages domain for --domain. If PATH does not include a Dockerfile yet, create a minimal Dockerfile in the app directory first or create one elsewhere in PATH and pass it with --file.
 
 **Usage**:
 
@@ -3817,13 +3960,13 @@ $ meshagent deploy [OPTIONS] [PATH]
 
 **Arguments**:
 
-* `[PATH]`: Local directory to use as the Docker build context before deploy.
+* `[PATH]`: Project directory containing the deploy spec or Docker build context.
 
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.
 * `--room TEXT`: Existing room name.
-* `-t, --tag TEXT`: Image tag to deploy, e.g. repo/name:tag. When used with PATH, shorthand &lt;repository&gt;:&lt;tag&gt; and &lt;project-key&gt;/&lt;repository&gt;:&lt;tag&gt; resolve against the configured MeshAgent registry.  [required]
+* `-t, --tag TEXT`: Required for container deployments, e.g. repo/name:tag. When used with PATH, shorthand &lt;repository&gt;:&lt;tag&gt; and &lt;project-key&gt;/&lt;repository&gt;:&lt;tag&gt; resolve against the configured MeshAgent registry.
 * `-f, --file TEXT`: Dockerfile path relative to PATH. Only used with PATH.
 * `--optimize / --no-optimize`: Whether to optimize room image outputs with Nydus during the build stage. Enabled by default. Only used with PATH.  [default: optimize]
 * `--cred TEXT`: Docker creds (username,password) or (registry,username,password)
@@ -3846,7 +3989,7 @@ $ meshagent deploy [OPTIONS] [PATH]
 * `--run-as TEXT`: Service account email the deployed container runs as. Required when using --env-secret.
 * `--meshagent-token TEXT`: Inject MESHAGENT_TOKEN using userDefault, agentDefault, full, or a JSON ApiScope object.
 * `--private / --public`: Whether published service ports should stay private or be public when they are created or updated. Defaults to private.  [default: private]
-* `--wait / --no-wait`: Wait for the deployed service to start, stream container logs, and verify the route liveness URL when --domain is provided.  [default: wait]
+* `--wait / --no-wait`: Verify manifest services and routes, or wait for a container to start, stream its logs, and verify the --domain liveness URL.  [default: wait]
 * `--help`: Show this message and exit.
 
 ## `meshagent scheduled-task`
@@ -5169,6 +5312,7 @@ $ meshagent room storage [OPTIONS] COMMAND [ARGS]...
 
 * `exists`: Check whether a path exists in room or...
 * `cp`: Copy local, room or agent files, including...
+* `sync`: Sync a local directory to room or agent...
 * `get`: Print a local, room or agent text file.
 * `rm`: Remove local, room or agent files;...
 * `ls`: List local, room or agent files, with...
@@ -5216,6 +5360,29 @@ $ meshagent room storage cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
 * `-r, --recursive`: Include directories recursively
+* `--help`: Show this message and exit.
+
+#### `meshagent room storage sync`
+
+Sync a local directory to room or agent files.
+
+**Usage**:
+
+```console
+$ meshagent room storage sync [OPTIONS] SOURCE_PATH DEST_PATH
+```
+
+**Arguments**:
+
+* `SOURCE_PATH`: Local source directory.  [required]
+* `DEST_PATH`: Room or agent destination URL.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
+* `--agent TEXT`: Managed agent name
+* `--delete`: Remove extra files inside the destination.
 * `--help`: Show this message and exit.
 
 #### `meshagent room storage get`

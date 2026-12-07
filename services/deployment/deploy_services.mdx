@@ -12,6 +12,82 @@ Use [`meshagent service`](../../reference/meshagent_cli_help#meshagent-service) 
 
 In MeshAgent, you can deploy services project-wide or to specific rooms. A service can run a container, connect to an external service, or publish a toolkit. See [Intro to Services](../intro) for more on containers and external services.
 
+## Deploy services, files, and sites together
+
+Add `.meshagent/deploy.yaml` to your project to deploy to an existing room in one command. Set `version: v1` and `kind: Deployment` and include at least one of `services`, `files`, or `sites`. Entries are applied in manifest order within each list.
+
+```yaml
+version: v1
+kind: Deployment
+services:
+  - file: ./worker.yaml
+  - directory: ./toolkits
+files:
+  - source: ./data/
+    destination: data/
+    delete: false
+sites:
+  - source: ./dist/
+    domain: docs.example.com
+    index: true
+    iap: true
+```
+
+```bash
+meshagent deploy describe .
+meshagent deploy . --room docs
+```
+
+The project directory is `PATH`, or the current directory when you omit `PATH`. Deploy selects the active project unless you set `--project-id`. Set `--room` or `MESHAGENT_ROOM` to select the target. `meshagent deploy describe` previews the manifest locally. If it has a `predeploy` hook, the preview shows the declared sources so you can inspect the plan before building.
+
+Local paths are relative to the project directory. Deploy validates local inputs, syncs files, creates or updates services, and then publishes sites. Use the [container image deploy workflow](./deploy_web_app) for Dockerfile builds and `ServiceTemplate` manifests.
+
+| Entry | Field | Behavior |
+| --- | --- | --- |
+| `services` | `file` | Loads one `kind: Service` file, including a room toolkit. |
+| `services` | `directory` | Loads immediate `.yaml` and `.yml` files in filename order. |
+| `files` | `source` | Syncs the contents of a local directory. |
+| `files` | `destination` | Selects a room storage path, such as `data/`. An empty string selects the storage root. |
+| `files` | `delete` | Defaults to `false`. Setting it to `true` removes extra files and directories inside the destination after uploads succeed. |
+| `sites` | `source` | Publishes a local directory directly from room storage. |
+| `sites` | `domain` | Sets the public hostname. Use a domain available to your project. |
+| `sites` | `index` | Defaults to `false`. Setting it to `true` serves `index.html` on directory requests and requires an `index.html` at the site root. |
+| `sites` | `iap` | Defaults to `false`. Setting it to `true` requires sign-in and room site access. |
+
+Each service entry uses either `file` or `directory`. Deploy creates or updates by `metadata.name`, so omit the service ID and use unique names across the manifest.
+
+Sync skips byte-identical files. Deletion requires an explicit directory below the storage root. Sync stops if a file and directory occupy the same path. To sync independently, run `meshagent files sync ./data/ room:///data/ --room docs`. The standalone command also accepts `agent://` with `--agent`, or a qualified `meshagent://PROJECT/{rooms|agents}/NAME/PATH` destination. Add `--delete` to prune within the chosen directory.
+
+Deploy uploads a site revision before switching its route and reuses the current revision when the files match. Existing routes must belong to this room and be managed by a prior site deployment. Prior revisions remain in the reserved `meshagent-sites/` directory. See [content routes and IAP](../../project_admin/routes#serve-room-content-directly).
+
+`--wait` is the default. Deploy verifies saved service definitions, enabled toolkit discovery, and saved routes. Use `--no-wait` to skip these verification reads. Uploads, resource updates, and local scripts still finish before the command returns.
+
+### Build and project scripts
+
+Declare shell commands by name under `scripts`. They run from the project directory.
+
+```yaml
+scripts:
+  postcreate: npm install
+  predeploy: npm ci && npm run build
+  build: npm run build
+  test: npm test
+```
+
+| Hook | When it runs | If it fails |
+| --- | --- | --- |
+| `postcreate` | After `meshagent create` writes the template. Pass `--ignore-scripts` to skip it. | Create reports the error and leaves the generated files in place. |
+| `predeploy` | Before deploy reads local assets or applies room changes. | Deploy stops before applying changes. |
+| `postdeploy` | After the room changes and requested verification succeed. | Deploy reports the hook failure. The deployed resources remain in place. |
+
+With a lockfile, `npm ci && npm run build` installs dependencies and builds in one hook. Use `npm install && npm run build` in a project that does not ship a lockfile.
+
+Run named scripts with `meshagent run build` or `meshagent run test`. The command finds the nearest deployment manifest from the current directory, so you can run it from a project subdirectory. It runs matching `pre<name>` and `post<name>` scripts when defined and stops at the first failure. Run `meshagent run` to list scripts.
+
+Generate a public website with `meshagent create my-site --focus website` or a signed-in SQLite sample with `meshagent create my-todos --focus web-app`. The todo app uses a room toolkit called through the site's IAP session. See each generated project's README for room setup and publishing.
+
+## Service examples
+
 The examples below show four common cases.
 
 - a `Service` with a `container`
