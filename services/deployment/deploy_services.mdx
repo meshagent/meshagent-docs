@@ -14,7 +14,7 @@ In MeshAgent, you can deploy services project-wide or to specific rooms. A servi
 
 ## Deploy services, files, and sites together
 
-Add `.meshagent/deploy.yaml` to your project to deploy to an existing room in one command. Set `version: v1` and `kind: Deployment` and include at least one of `sqlite`, `services`, `files`, or `sites`. Entries are applied in manifest order within each list.
+Add `.meshagent/deploy.yaml` to your project to deploy to an existing room in one command. Set `version: v1` and `kind: Deployment` and include at least one of `sqlite`, `services`, `agents`, `files`, or `sites`. Entries are applied in manifest order within each list.
 
 ```yaml
 version: v1
@@ -25,6 +25,8 @@ sqlite:
 services:
   - file: ./worker.yaml
   - directory: ./toolkits
+agents:
+  - file: ./agents/assistant.yaml
 files:
   - source: ./data/
     destination: data/
@@ -51,6 +53,8 @@ Local paths are relative to the project directory. Deploy validates local inputs
 | `sqlite` | `migrations` | Loads a SQL file or a directory of immediate `.sql` files in filename order. |
 | `services` | `file` | Loads one `kind: Service` file, including a room toolkit. |
 | `services` | `directory` | Loads immediate `.yaml` and `.yml` files in filename order. |
+| `agents` | `file` | Loads one `kind: ManagedAgent` file into the target room. |
+| `agents` | `directory` | Loads immediate `.yaml` and `.yml` managed-agent manifests in filename order. |
 | `files` | `source` | Syncs the contents of a local directory. |
 | `files` | `destination` | Selects a room storage path, such as `data/`. An empty string selects the storage root. |
 | `files` | `delete` | Defaults to `false`. Setting it to `true` removes extra files and directories inside the destination after uploads succeed. |
@@ -60,6 +64,8 @@ Local paths are relative to the project directory. Deploy validates local inputs
 | `sites` | `iap` | Defaults to `false`. Setting it to `true` requires sign-in and room site access. |
 
 Each service entry uses either `file` or `directory`. Deploy creates or updates by `metadata.name`, so omit the service ID and use unique names across the manifest.
+
+Agent entries follow the same pattern. Deploy applies their configurations after services and uses `metadata.name` to find the agent in the target room. An update keeps the agent ID and its threads. Delete an agent explicitly through Studio or `meshagent agent delete --room ROOM`. With the default `--wait`, deploy waits for the agent controller before publishing the site. [Room managed agents](../../agents/managed_agents#room-managed-agents)
 
 Sync skips byte-identical files. Deletion requires an explicit directory below the storage root. Sync stops if a file and directory occupy the same path. To sync independently, run `meshagent files sync ./data/ room:///data/ --room docs`. The standalone command also accepts `agent://` with `--agent`, or a qualified `meshagent://PROJECT/{rooms|agents}/NAME/PATH` destination. Add `--delete` to prune within the chosen directory.
 

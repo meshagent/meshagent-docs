@@ -8,6 +8,29 @@ managed runtime. Their configuration selects models, instructions, tools, and
 optional service-account credentials. You do not need to host a separate tool
 server for an embedded Python tool.
 
+## Room managed agents
+
+Use **Agents…** in the room's Studio menu, or add an `agents` entry to a [room Deployment manifest](../services/deployment/deploy_services). Room agents use the same configuration and runtime. Each room has its own agent names and private thread storage. Threads use participant isolation by default.
+
+```bash
+meshagent agent list --room todos
+meshagent agent use todo-assistant --room todos --message 'List the open tasks'
+```
+
+To let an agent use compatible room tools, add a room toolkit to its configuration.
+
+```yaml
+toolkits:
+  - type: room
+    allowed_toolkits: [room-todos]
+```
+
+Use toolkit names, or use `["*"]` to include all supported toolkits available in the room. The runtime exposes tools with object inputs and a single result. It skips streaming tools and omits a toolkit when none of its tools are compatible.
+
+The agent's allowlist authorizes the invocation. For a user-initiated turn, the toolkit sees the agent as `context.caller` and the verified user as `context.on_behalf_of`. Toolkit callbacks to room data use the toolkit's configured service account or the verified user's room data permissions. The user can chat with the agent without direct toolkit access.
+
+An IAP-protected room site can list its available agents with `GET /.well-known/meshagent/room/agents`. Connect an agent chat client to `/.well-known/meshagent/room/agents/{name}/messages` over a same-origin WebSocket. The browser sends the existing IAP cookie.
+
 ## Start with a working tool
 
 Save this configuration as `agent.yaml`. Select a model enabled in your project;
