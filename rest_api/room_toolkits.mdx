@@ -12,12 +12,16 @@ The tool function can read the authenticated caller from `context.caller`. See [
 | Request | Result |
 | --- | --- |
 | `GET /projects/{project_id}/rooms/{room_name}/toolkits` | A JSON list of toolkit names, tools, and JSON input schemas. |
-| `POST /projects/{project_id}/rooms/{room_name}/toolkits/{toolkit}/tools/{tool}` | One packed result or an SSE stream of packed content represented as JSON events. |
+| `POST` or `PUT /projects/{project_id}/rooms/{room_name}/toolkits/{toolkit}/tools/{tool}` | One HTTP result or an SSE stream of typed content, depending on `Accept`. |
 | WebSocket upgrade on `GET` at the tool URL | A typed binary WebSocket exchange. |
 
 ## Invoke with typed content
 
 The SDK accepts standard room toolkit content objects. A call with one input item uses SSE by default and returns either one content item or a stream. A call with streamed input uses WebSocket by default. In Python, a dict is shorthand for `JsonContent`.
+
+For a single HTTP result, set `transport="http"` in Python, `{ transport: "http" }` in TypeScript, `RoomToolkitTransport.http` in Dart, or `RoomToolkitTransport.Http` in .NET. In Rust, use `invoke_with_transport` with `Some(RoomToolkitTransport::Http)`. This mode uses native request bodies where possible and decodes HTTP media types back into SDK content objects. Use SSE or WebSocket to preserve custom `BinaryContent` headers on results.
+
+For invocations from inside a deployed Python toolkit, see [Invoke another room toolkit](../services/deployment/room_toolkits#invoke-another-room-toolkit).
 
 In .NET, `Invoke` returns `RoomToolkitContentOutput` or `RoomToolkitStreamOutput`. Use `await foreach` over `Read()` for the streamed result. In Rust, match on `RoomToolkitOutput::Content` or `RoomToolkitOutput::Stream`. Use `RoomToolkitInput::Stream` to send streamed input through the same `invoke` method.
 
@@ -39,7 +43,43 @@ async with Meshagent(base_url=api_url, token=access_token) as client:
 
 For named rooms, the SDK sends the configured parent credential directly. The router checks any configured room admission controller when authorizing account credentials. To select a participant credential, set it on the room client. For a signed-in static site, [use the same-origin room client](../project_admin/routes#call-the-room-rest-api-from-a-site).
 
-On HTTP, use `Content-Type: application/vnd.meshagent.tool-content`. The body is one packed toolkit item. It starts with an unsigned 8-byte big-endian JSON header length, followed by the UTF-8 header and any attachment bytes. `Accept: text/event-stream` requests SSE. Without it, a single result uses the same packed format and a streaming tool returns HTTP 406. Supported types are `binary`, `empty`, `error`, `file`, `json`, `link`, and `text`.
+### Send a JSON request body
+
+For a tool that accepts JSON, send `Content-Type: application/json` and put the tool arguments directly in the body as one JSON object. The API passes that object to the tool as `JsonContent` and validates it against the tool's input schema.
+
+```bash
+curl "$API_URL/projects/$PROJECT_ID/rooms/$ROOM/toolkits/reports/tools/get_report" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json' \
+  --data '{"report_id":"weekly"}'
+```
+
+### Send text, bytes, or a file
+
+`POST` and `PUT` accept UTF-8 `text/plain` as `TextContent` and `application/octet-stream` as `BinaryContent`. To send a named file, set `Content-Type` to its media type and supply a filename in `Content-Disposition`, for example `attachment; filename*=UTF-8''report.pdf`. The filename makes the input a `FileContent` item even when its media type is `application/json`, `text/plain`, or `application/octet-stream`. An empty request with no `Content-Type` becomes `EmptyContent`. A file media type such as `image/png` without a filename uses `upload` as the filename.
+
+Use `Content-Type: application/vnd.meshagent.tool-content` to send one packed toolkit item. It starts with an unsigned 8-byte big-endian JSON header length, followed by the UTF-8 header and any attachment bytes. Supported types are `binary`, `empty`, `error`, `file`, `json`, `link`, and `text`.
+
+### Receive the result over HTTP
+
+Without an `Accept` header, or with `Accept: */*`, the toolkit returns a single result with its native HTTP representation.
+
+| Tool result | HTTP representation |
+| --- | --- |
+| `JsonContent` | `application/json` with the JSON value as the body. |
+| `TextContent` | UTF-8 `text/plain`. |
+| `BinaryContent` | `application/octet-stream` with the raw bytes. |
+| `FileContent` | The file media type and raw bytes, with a filename in `Content-Disposition`. PNG, JPEG, GIF, WebP, AVIF, and BMP can display inline. Other files are served as attachments. |
+| `LinkContent` | `application/linkset+json` with the URL and display name in `linkset[0].item[0]` as `href` and `title`. |
+| `EmptyContent` | HTTP 204 with an empty body. |
+| `ErrorContent` | HTTP 200 with `application/problem+json`, containing `detail` and an optional `code`. This is a result emitted by the tool. |
+
+Set `Accept: application/octet-stream` to force a file download. Set `Accept: application/vnd.meshagent.tool-content` to request a packed single result. If the tool returns a result outside the requested media types, HTTP returns 406. For streamed results over `POST` or `PUT`, send `Accept: text/event-stream`. SSE is also available for a single result.
+
+`curl --json` requests a JSON response. To send JSON and accept an image or another native result, add `-H 'Accept: */*'`. In a browser, render an image returned by a toolkit POST using a blob URL from the response.
+
+The `Accept` values above are CORS-safelisted when sent individually. A cross-origin browser `PUT` requires a preflight, as does a `POST` with `Content-Type: application/json` or bearer `Authorization`. Browser code on a signed-in site can use the same-origin room endpoint.
 
 SSE uses `open`, `content`, `result`, and `close` events. Each event has a `content` header and binary and file events include a base64 `data` field. A streamed result starts with `open`, followed by its `content` events and `close`. A single result is sent as `result` followed by `close`. Consume each event as it arrives.
 

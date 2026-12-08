@@ -29,9 +29,9 @@ Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `Te
 
 ## Execution limits
 
-Each tool invocation has a **64 MiB sandbox memory limit** and a **120-second wall-clock execution deadline**. The deadline includes time spent waiting on HTTP or room data operations and streaming content. Each submission of code to Monty has a 10-second active interpreter budget, summed across resumes after host calls.
+Each tool invocation has a **64 MiB sandbox memory limit** and a **120-second wall-clock execution deadline**. The deadline includes time spent waiting on HTTP, room data operations, nested toolkit calls, and streams. Each submission of code to Monty has a 10-second active interpreter budget, summed across resumes after host calls.
 
-Each HTTP request has a 15-second timeout within the invocation deadline. The 1 MiB content limit applies to each toolkit result item, including each item in a stream.
+Toolkit HTTP requests default to a 120-second timeout, including reading the full response or stream. This applies to SQLite, datasets, files, mailboxes, secret lookups, `http.request`, and nested toolkit calls. Set the host's `MESHAGENT_MONTY_HTTP_TIMEOUT_SECONDS` environment variable to a positive integer to override it. In Helm, use `meshagent.monty.httpTimeoutSeconds`. Requests made during a script also count toward its invocation deadline. The 1 MiB content limit applies to each toolkit result item, including each item in a stream.
 
 Rust-backed Arrow values have a separate 32 MiB budget per invocation. Dataset and SQLite query results collected into a single table are capped at 16 MiB. Batch streams are subject to the Arrow value budget.
 
@@ -42,6 +42,41 @@ In Monty, `meshagent.room()` selects the invocation's room. Set `toolkit.run_as.
 Without `toolkit.run_as`, the room clients use the invoker's grants. In both cases, the invoker needs permission to call the tool, and `context.caller` identifies the invoker. A denied client operation raises `PermissionError`. The configured service account also supplies credentials for [secret-backed HTTP and secret environment variables](../../agents/tools/managed_python_tools).
 
 Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas, arrays, and scalars. Dataset and SQLite results can go directly into writes, and `async for` reads streamed results batch by batch. Convert Arrow objects to JSON-compatible values for the tool's final result. Files support streaming uploads and downloads. Whole-file `download()` and byte-buffer uploads have a 1 MiB limit in Monty.
+
+## Invoke another room toolkit
+
+Call `meshagent.room().invoke(toolkit=..., tool=..., input=...)` from a Python tool to invoke a deployed toolkit in the same room through the Room Toolkits API. Set `toolkit` to the target service's `metadata.name` and `tool` to the tool's name. This example calls a tool that returns one item.
+
+```python
+async def summarize_report(args):
+    return await meshagent.room().invoke(
+        toolkit="reports", tool="summarize", input=args
+    )
+```
+
+`input` accepts a single content item or an async iterator of items. Supported types from `meshagent.api.messaging` are `BinaryContent`, `EmptyContent`, `ErrorContent`, `FileContent`, `JsonContent`, `LinkContent`, and `TextContent`. Dicts, strings, and `None` use the same shorthand as toolkit returns. The target can return one `Content` item or stream items regardless of the input mode. An `ErrorContent` item travels as content. A terminal authorization denial raises `PermissionError`.
+
+Pass the incoming iterator directly to forward input and output concurrently in a duplex call. This example expects `reports.stream_report` to return a stream. Call `aclose()` on a result stream when you stop reading it early.
+
+```python
+async def relay_report(args):
+    result = await meshagent.room().invoke(
+        toolkit="reports", tool="stream_report", input=args
+    )
+    try:
+        async for item in result:
+            yield item
+    finally:
+        await result.aclose()
+```
+
+An invocation can be nested up to 16 levels below the initial call. Every call counts against its parent's execution deadline while the parent waits.
+
+### Permissions and delegated identity
+
+The router checks the calling toolkit's effective credentials on each hop. The effective room grant must allow `agents.use_tools`. If `agents.allowed_toolkits` is set, it must include the target toolkit. When the calling toolkit uses `run_as`, include `rooms:connect` in `toolkit.run_as.scopes` and grant the service account permission to use the target toolkit.
+
+After a `run_as` hop, the target sees the calling toolkit's service account in `context.caller` and the original verified principal in `context.on_behalf_of`. The router carries forward any verified delegation from the initial call. Otherwise it uses the initial verified caller as the origin. Later hops preserve that origin even when they use different service accounts. When the initial principal is unavailable, `context.on_behalf_of` is `None`.
 
 ## Caller context
 
