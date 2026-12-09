@@ -14,6 +14,13 @@ The tool function can read the authenticated caller from `context.caller`. See [
 | `GET /projects/{project_id}/rooms/{room_name}/toolkits` | A JSON list of toolkit names, tools, and JSON input schemas. |
 | `POST` or `PUT /projects/{project_id}/rooms/{room_name}/toolkits/{toolkit}/tools/{tool}` | One HTTP result or an SSE stream of typed content, depending on `Accept`. |
 | WebSocket upgrade on `GET` at the tool URL | A typed binary WebSocket exchange. |
+| `POST /projects/{project_id}/rooms/{room_name}/mcp` | A Streamable HTTP MCP server for deployed room toolkits. |
+
+## Connect an MCP client
+
+Configure the client for Streamable HTTP at `$API_URL/projects/$PROJECT_ID/rooms/$ROOM/mcp` and send the same bearer credential you use for the Room Toolkits REST API. The client discovers tools with `tools/list` and invokes them with `tools/call`. Names use `toolkit.tool`, such as `reports.get_report`. Discovery includes enabled room and project toolkits that the caller can use and omits ambiguous toolkit names.
+
+MCP arguments become one JSON object and are validated against the deployed tool's input schema. The endpoint returns one MCP response per call, including the items yielded by a streaming tool. Use the native toolkit WebSocket endpoint for streamed input or incremental output. MCP discovery works while the room is stopped.
 
 ## Invoke with typed content
 
