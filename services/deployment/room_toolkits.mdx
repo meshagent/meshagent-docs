@@ -58,6 +58,36 @@ Without `toolkit.run_as`, the room clients use the invoker's grants. In both cas
 
 Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas, arrays, and scalars. Dataset and SQLite results can go directly into writes, and `async for` reads streamed results batch by batch. Convert Arrow objects to JSON-compatible values for the tool's final result. Files support streaming uploads and downloads. Whole-file `download()` and byte-buffer uploads have a 1 MiB limit in Monty.
 
+## Call MeshAgent REST APIs as the service account
+
+Use a named HTTP connection with `auth: run_as` to make authenticated requests to the deployment's MeshAgent API. Set `base_path` to the API path prefix and pass a relative `path` to `http.request`. Include the endpoint's required scopes in `toolkit.run_as.scopes` and grant the service account the corresponding IAM permissions.
+
+For example, add these fields under `toolkit` to call OpenAI Responses through the [MeshAgent LLM Proxy](../../agents/routing/llm_proxy):
+
+```yaml
+run_as:
+  email: summarizer@service.example.meshagent.dev
+  scopes: [llm:invoke]
+connections:
+  models:
+    auth: run_as
+    base_path: /openai/v1/
+```
+
+```python
+async def summarize(input):
+    response = await http.request(
+        connection="models",
+        path="responses",
+        method="POST",
+        json={"model": input["model"], "input": input["text"]},
+    )
+    response.raise_for_status()
+    return response.json()
+```
+
+Grant the service account the project's `llm_proxy_user` role. MeshAgent applies the service account's LLM quota and records usage against the service account and the toolkit's room. The toolkit host supplies the project header and a signed credential whose lifetime matches the toolkit's execution timeout. Use a separate named connection for each API path prefix the tool needs.
+
 ## Invoke another room toolkit
 
 Call `meshagent.room().invoke(toolkit=..., tool=..., input=...)` from a Python tool to invoke a deployed toolkit in the same room through the Room Toolkits API. Set `toolkit` to the target service's `metadata.name` and `tool` to the tool's name. This example calls a tool that returns one item.
