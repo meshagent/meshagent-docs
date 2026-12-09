@@ -73,7 +73,9 @@ meshagent scheduled-task add \
   --file container-task.yaml
 ```
 
-Set `container.run_as.email` to run under a service account. For `template: agent`, the injected `MESHAGENT_TOKEN` uses that account's room permissions. Grant the account access to the room. The `container.run_as.scopes` list controls the OAuth access token in `MESHAGENT_API_KEY`.
+Set `container.run_as.email` to run under a service account. The default `agent` template sets the OpenAI, Anthropic, and Grok proxy URLs and supplies the service account's runtime credential in `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROK_API_KEY`, and `XAI_API_KEY`. Grant the service account the project's **LLM Proxy User** role. Provider SDKs can use the injected variables directly.
+
+Omit `container.run_as.scopes` or set it to `"*"` to use all project permissions granted to the account. An explicit list limits the credential to those OAuth scopes. Include `llm:invoke` when supplying a limited list for a task that calls the LLM proxy. `MESHAGENT_API_KEY` uses the same credential. `MESHAGENT_TOKEN` carries the account's permissions in the task's room for room API calls. [Service account configuration](../services/deployment/deploy_services#container-run-as)
 
 ## Run a Python script
 

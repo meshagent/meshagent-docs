@@ -450,7 +450,7 @@ Defines a container for MeshAgent to run. Fields marked **†** are only availab
 `container.template` controls the MeshAgent runtime defaults added when the container starts:
 
 - `"agent"` (default): mount room storage at `/data`, create a participant token for the container name with role `agent` and default agent API permissions, and inject MeshAgent/OpenAI/Anthropic runtime environment variables.
-- `"none"`: do not add those defaults. Only values explicitly configured in the manifest or container start request are passed through.
+- `"none"`: skip the template defaults. A configured `container.run_as` still supplies `MESHAGENT_API_KEY`.
 
 The `"agent"` template sets defaults only when the environment variable is not already configured. Values in `container.environment` override template defaults.
 
@@ -459,14 +459,16 @@ The `"agent"` template may set:
 | Variable | Description |
 |----------|-------------|
 | `MESHAGENT_TOKEN` | Room participant token for the container name, with role `agent` and default agent API permissions. |
-| `OPENAI_API_KEY` | Same participant token, for OpenAI-compatible clients using MeshAgent's proxy. |
-| `ANTHROPIC_API_KEY` | Same participant token, for Anthropic-compatible clients using MeshAgent's proxy. |
+| `OPENAI_API_KEY` | MeshAgent proxy credential for OpenAI-compatible clients. Uses the service account credential when `container.run_as` is configured. |
+| `ANTHROPIC_API_KEY` | MeshAgent proxy credential for Anthropic-compatible clients. Uses the service account credential when `container.run_as` is configured. |
+| `GROK_API_KEY`, `XAI_API_KEY` | MeshAgent proxy credential for Grok-compatible clients. Uses the service account credential when `container.run_as` is configured. |
 | `SMTP_PASSWORD` | Same participant token, for SMTP authentication. |
 | `SMTP_USERNAME` | Container name, for SMTP authentication. |
 | `SMTP_HOSTNAME` | MeshAgent SMTP hostname, set from `MESHAGENT_MAIL_DOMAIN` when available. |
 | `SMTP_PORT` | SMTP port. Defaults to `587`. |
 | `OPENAI_BASE_URL` | OpenAI-compatible MeshAgent proxy URL injected into the runtime. |
 | `ANTHROPIC_BASE_URL` | Anthropic-compatible MeshAgent proxy URL injected into the runtime. |
+| `GROK_BASE_URL`, `XAI_BASE_URL` | Grok-compatible MeshAgent proxy URL injected into the runtime. |
 | `MESHAGENT_API_URL` | MeshAgent API URL reachable from the container. |
 | `MESHAGENT_ROOM_URL` | MeshAgent room API base URL reachable from the container. |
 | `MESHAGENT_ROOM` | Current room name. |
@@ -476,16 +478,19 @@ The `"agent"` template may set:
 | `OTEL_PYTHON_LOG_LEVEL` | Python OpenTelemetry log level forwarded from the room runtime, when available. |
 | `MESHAGENT_MAIL_DOMAIN` | MeshAgent mail domain forwarded from the room runtime, when available. |
 
+<a id="container-run-as"></a>
 #### container.run_as
 
-`container.run_as` selects the service account identity used by the container.
-The default scope list grants access to the HTTP/MCP secret proxy without
-granting broad project administration.
+`container.run_as` selects the service account identity used by the container. The runtime credential in `MESHAGENT_API_KEY` uses the account's project permissions. The `agent` template supplies that credential to the configured provider SDKs. Grant the account the project's **LLM Proxy User** role to call the LLM proxy. The proxy resolves the project from the credential.
+
+For project REST calls, use your deployment's project API URL with `MESHAGENT_API_KEY`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `email` | string | Yes | Service account email the container runs as. |
-| `scopes` | list of strings | No | Runtime scopes for the service-account token. Defaults to `["secrets:proxy"]`. |
+| `scopes` | list of strings or `"*"` | No | Omit this field, set `"*"`, or include `"*"` in the list to use all project permissions granted to the account. An explicit list limits the credential to the listed OAuth scopes. `[]` supplies only the project binding. |
+
+To limit a credential to model calls and secret reads, use `scopes: [llm:invoke, secrets:read]`. The service account's role grants determine which operations succeed. Existing manifests with a scope list keep those limits. Explicit environment values still take precedence over template defaults.
 
 <a id="container-environment"></a>
 #### container.environment

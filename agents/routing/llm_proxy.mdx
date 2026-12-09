@@ -180,12 +180,12 @@ For frameworks or local tools that require localhost provider endpoints, use [Lo
 Service containers using `container.template: agent` receive the standard provider variables automatically. `agent` is the default template for containers declared in a service manifest.
 
 - `OPENAI_BASE_URL` and `ANTHROPIC_BASE_URL` point to the MeshAgent proxy reachable by the room runtime.
-- `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` contain the container's MeshAgent participant token. `MESHAGENT_TOKEN` contains the same token.
+- Without `container.run_as`, provider keys and `MESHAGENT_TOKEN` contain the container's MeshAgent participant token.
 - Grok-compatible services also receive `GROK_BASE_URL`, `XAI_BASE_URL`, `GROK_API_KEY`, and `XAI_API_KEY`.
 - Values explicitly set in `container.environment` override these defaults.
 - `container.template: none` disables all template-provided values. In that case, configure the URLs and credentials yourself.
 
-The injected token has the container identity, room grant, `agent` role, and default agent API permissions. The LLM variables are therefore available only when the `agent` template can create that runtime participant identity. See [Deploy Services](../../services/deployment/deploy_services#containertemplate) for the complete template behavior.
+With `container.run_as`, the provider keys contain the service account's project-bound runtime credential. The account needs the project's **LLM Proxy User** role. Omitted scopes or `scopes: "*"` enable the operations allowed by the account's project permissions. When specifying a limited list, include `llm:invoke`. Provider clients can use the injected keys and URLs directly. [Deploy Services](../../services/deployment/deploy_services#containertemplate)
 
 ## Configure models, apps, and quotas
 
