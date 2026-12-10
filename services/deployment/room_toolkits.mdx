@@ -29,7 +29,7 @@ Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `Te
 
 ## Execution limits
 
-Each room toolkit invocation defaults to a **64 KiB script memory budget** and a **120-second wall-clock deadline**. Set either limit in the toolkit service's `metadata.annotations` to apply it to every tool in that service.
+Each room toolkit invocation defaults to a **256 MiB sandbox memory limit** and a **120-second wall-clock deadline**. Set either limit in the toolkit service's `metadata.annotations` to apply it to every tool in that service.
 
 ```yaml
 metadata:
@@ -41,10 +41,10 @@ metadata:
 
 | Annotation | Accepted values |
 | --- | --- |
-| `meshagent.scripting.memory_limit` | 1 byte to 64 MiB. Use whole bytes or a binary suffix such as `k`, `KiB`, `MB`, or `MiB`. For example, `"64k"` is 65,536 bytes and `"64MB"` is 67,108,864 bytes. |
+| `meshagent.scripting.memory_limit` | 1 byte to 256 MiB. Use whole bytes or a binary suffix such as `k`, `KiB`, `MB`, or `MiB`. For example, `"256MB"` is 268,435,456 bytes. |
 | `meshagent.scripting.timeout` | 1 to 120 whole seconds, with an optional `s` suffix. |
 
-Quote both values because service annotations are strings. The sandbox adds a 1.5 MiB allowance for the bundled room SDK and caps the combined Monty limit at 64 MiB. The wall-clock deadline includes time spent waiting on HTTP, room data operations, nested toolkit calls, and streams during script execution. Each submission of code to Monty has a separate 10-second active interpreter budget, summed across resumes after host calls.
+Quote both values because service annotations are strings. The sandbox adds a 1.5 MiB allowance for the bundled room SDK and caps the combined Monty limit at 256 MiB. The wall-clock deadline includes time spent waiting on HTTP, room data operations, nested toolkit calls, and streams during script execution. Each submission of code to Monty has a separate 10-second active interpreter budget, summed across resumes after host calls.
 
 Toolkit HTTP requests default to a 120-second timeout, including reading the full response or stream. This applies to SQLite, datasets, files, mailboxes, secret lookups, `http.request`, and nested toolkit calls. Set the host's `MESHAGENT_MONTY_HTTP_TIMEOUT_SECONDS` environment variable to a positive integer to override it. In Helm, use `meshagent.monty.httpTimeoutSeconds`. Requests made during a script also count toward its invocation deadline. The 1 MiB content limit applies to each toolkit result item, including each item in a stream.
 
