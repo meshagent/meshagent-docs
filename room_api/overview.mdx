@@ -45,6 +45,35 @@ Use `meshagent room service ...` when you want to inspect or restart services th
 
 When a room becomes active, MeshAgent starts a session for that room and starts any services that should run there. From that point on, participants can use the Room APIs and work over the same shared context.
 
+## Dedicated room pools
+
+Your deployment operator can make named pools available to a project, for
+example to place a room on nodes with dedicated outbound networking. Use the
+`meshagent.room.pool` annotation with a pool name supplied by the operator.
+
+```bash
+meshagent rooms create reports --annotations '{"meshagent.room.pool":"private-egress"}'
+meshagent rooms get --name reports
+```
+
+Setting, changing, or removing a pool requires the
+[room pool permissions](../project_admin/iam_roles_and_permissions#room-pool-permissions).
+If the project has a default pool, creating a room without this annotation
+automatically assigns that pool. The default only applies at creation.
+
+An update with `--annotations` replaces the entire annotations map. Include
+any other annotations you want to keep. Omit the option to preserve them all.
+For a room whose only annotation is its pool, this command returns it to the
+shared pool.
+
+```bash
+meshagent rooms update --name reports --annotations '{}'
+```
+
+Changing placement ends the active session. Wait for the previous session to
+stop, then reconnect. If the selected pool is unavailable, startup fails
+until capacity or access is restored or an administrator changes the assignment.
+
 ## Room APIs
 
 Rooms expose a set of room-scoped APIs through the `RoomClient`:

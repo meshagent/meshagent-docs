@@ -98,6 +98,8 @@ Policy operations on a `service_account` resource require the caller's effective
 | `room_creator` | Room creation | Create rooms. |
 | `room_inventory` | Room inventory | List and inspect room inventory across the project. |
 | `room_manager` | Room management | Manage rooms across the project. |
+| `room_pool_manager` | Room placement | Set, change, or clear `meshagent.room.pool` on rooms the subject can create or manage. |
+| `network_admin` | Network administration | Authorize moves into or out of pools marked as requiring network administration. Also requires `room_pool_manager`. |
 | `session_inventory` | Session inventory | Inspect project session inventory. |
 | `agent_creator` | Managed agent creation | Create managed agents. |
 | `agent_inventory` | Managed agent inventory | List and inspect managed agent inventory. |
@@ -146,11 +148,19 @@ Project membership APIs accept a `roles` list. The server normalizes project mem
 
 | Setting | Expanded role effect |
 | --- | --- |
-| `is_admin` | Grants `admin` plus every non-core creator, inventory, manager, billing, usage, group, LLM proxy, and user profile editor role. |
+| `is_admin` | Grants `admin` plus every non-core creator, inventory, manager, network administration, billing, usage, group, LLM proxy, and user profile editor role. |
 | `is_developer` | Grants `developer`, room/agent/repository/feed manager roles, developer inventory roles, `service_account_creator`, `service_account_inventory`, `participant_token_creator`, and `usage_reporter`. The `developer` relation also qualifies for LLM proxy use in access checks. |
 | `can_create_rooms` | Grants `room_creator`, `mailbox_creator`, `route_creator`, and `scheduled_task_creator`. |
 | `can_create_agents` | Grants `agent_creator`. |
 | `can_use_llm_proxy` | Grants the direct `llm_proxy_user` role. |
+
+### Room pool permissions
+
+Project owners and admins inherit both `room_pool_manager` and `network_admin`.
+Developers, room admins, and room managers need separate grants to change placement.
+A grant never overrides the operator's list of allowed projects for the pool.
+A room editor can leave the annotation unchanged while editing other settings.
+See [dedicated room pools](../room_api/overview#dedicated-room-pools) for examples.
 
 ### User profile permissions
 
