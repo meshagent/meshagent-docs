@@ -460,10 +460,17 @@ MX host, TLS, certificate, reason, and description fields.
 ## Sessions
 Inspect active/recent sessions and fetch diagnostics, or terminate sessions.
 
+If the server cannot determine room session activity, the room and project session
+lists, active session list, and individual session lookup return HTTP `503` with
+`Retry-After`. Treat activity as unknown and retry within your time budget.
+For operations tied to a session, verify the expected room and session IDs again
+before proceeding. A room can be running in a different session.
+
 | SDK method                                     | HTTP route                                                             | What it does            |
 | ---------------------------------------------- | ---------------------------------------------------------------------- | ----------------------- |
 | `list_active_sessions(project_id)`             | `GET /accounts/projects/{project_id}/sessions/active`                  | List active sessions.   |
 | `list_recent_sessions(project_id)`             | `GET /accounts/projects/{project_id}/sessions`                         | List recent sessions.   |
+| `list_recent_room_sessions(project_id, room_name, limit=25)` | `GET /accounts/projects/{project_id}/rooms/{room_name}/sessions` | List recent sessions for one room. |
 | `get_session(project_id, session_id)`          | `GET /accounts/projects/{project_id}/sessions/{session_id}`            | Fetch session metadata. |
 | `list_session_events(project_id, session_id)`  | `GET /accounts/projects/{project_id}/sessions/{session_id}/events`     | Session event stream.   |
 | `list_session_spans(project_id, session_id)`   | `GET /accounts/projects/{project_id}/sessions/{session_id}/spans`      | Trace spans.            |
