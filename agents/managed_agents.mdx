@@ -1,6 +1,6 @@
 ---
 title: Managed Agents
-description: Configure a hosted agent, add Python function tools, test them, and start a conversation.
+description: Configure a hosted agent, add skills and Python function tools, and start a conversation.
 ---
 
 Managed agents store their configuration in a project and run in MeshAgent's
@@ -30,6 +30,61 @@ Use toolkit names, or use `["*"]` to include all supported toolkits available in
 The agent's allowlist authorizes the invocation. For a user-initiated turn, the toolkit sees the agent as `context.caller` and the verified user as `context.on_behalf_of`. Toolkit callbacks to room data use the toolkit's configured service account or the verified user's room data permissions. The user can chat with the agent without direct toolkit access.
 
 An IAP-protected room site can list its available agents with `GET /.well-known/meshagent/room/agents`. Connect an agent chat client to `/.well-known/meshagent/room/agents/{name}/messages` over a same-origin WebSocket. The browser sends the existing IAP cookie.
+
+## Add skills to a managed agent
+
+Open the agent's **Files** in Studio and upload a [skill](../agent_skills/authoring)
+at `skills/<name>/SKILL.md`. Put the skill's supporting files in the same
+directory. Each project or room agent has its own Files root, even when agents
+share a name. The room's shared files and the agent's thread history are separate.
+
+For example, save this as `./skills/release-summary/SKILL.md`.
+
+```md
+---
+name: release-summary
+description: Turn a changelog into a short release announcement.
+---
+Group changes by user impact. Lead with the most important change.
+```
+
+Sync the folder to an existing project agent and request the skill by name.
+Single quotes keep the shell from expanding `$release-summary`.
+
+```bash
+meshagent files sync ./skills/ agent://skills/ --agent assistant
+meshagent agent use assistant --message 'Use $release-summary to announce faster exports and CSV support.'
+```
+
+For a room agent, run `meshagent agent list --room todos` and copy its ID into
+`AGENT_ID`. The [Files API](../rest_api/files) addresses this agent as `~<agent-id>`.
+
+```bash
+meshagent files sync ./skills/ agent://skills/ --agent "~${AGENT_ID}"
+meshagent agent use assistant --room todos --message 'Use $release-summary to announce faster exports and CSV support.'
+```
+
+The runtime refreshes the catalog on each turn, including when `store: false`.
+OpenAI, Grok, and Anthropic models receive names and descriptions. The model
+can list skills, read a matching skill, and request supporting text by relative
+path. An explicit `$name` includes the requested instructions in that turn.
+The skill uses the agent's existing tools and grants. Uploading scripts does
+not run them or add shell access.
+
+Keep these limits in mind when uploading skills.
+
+- Match `name` to the directory name. Use up to 64 lowercase letters, digits,
+  and single hyphens between words. Write a description of 1 to 1,024 characters.
+- Discovery checks up to 64 candidate directories among the first 1,000 entries
+  in `skills/`. It skips invalid packages. Both `SKILL.md` and `skill.md` work.
+- Use UTF-8 text files up to 64 KiB each. The initial prompt includes up to
+  32 KiB of catalog entries and 64 KiB of explicitly requested instructions.
+  The model can list and read the remaining discovered skills with tools.
+
+Keep secrets out of skill packages because the model can share their contents
+in chat. Grant write access to `skills/` only to people and services you trust
+to change the agent's instructions. [Static routes](../project_admin/routes)
+exclude this directory.
 
 ## Start with a working tool
 

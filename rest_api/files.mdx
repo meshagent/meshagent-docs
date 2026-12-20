@@ -12,6 +12,18 @@ Use `api.room(project_id=..., name=...).files` for room files and `api.agent(pro
 
 Room files use `${FILES_BASE_URL}/{project_id}/rooms/{room_name}/{path}`. Managed-agent files use `${FILES_BASE_URL}/{project_id}/agents/{agent_name}/{path}`. Paths are relative to the target's files root. URL-encode each path component; retain `/` between components.
 
+For a project agent, use its name. For a room agent, use `~{agent_id}` in the
+agent name segment. For example, `GET /{project_id}/agents/~{agent_id}/skills/release-summary/SKILL.md`
+reads the room agent's [skill](../agents/managed_agents#add-skills-to-a-managed-agent).
+The request uses the agent's file permissions. In Python, `agent.files_name`
+selects the correct Files identity for either kind of agent.
+
+```python
+agent = await api.get_agent(project_id=project_id, room_name="todos", name="assistant")
+files = api.agent(project_id=project_id, name=agent.files_name).files
+content = await files.download("skills/release-summary/SKILL.md")
+```
+
 | Request | Purpose | Notes |
 | --- | --- | --- |
 | `GET {file}` | Download bytes | Supports byte ranges and HTTP read conditions. |
