@@ -64,6 +64,18 @@ meshagent files sync ./skills/ agent://skills/ --agent "~${AGENT_ID}"
 meshagent agent use assistant --room todos --message 'Use $release-summary to announce faster exports and CSV support.'
 ```
 
+To use a different folder, set `skill_root` in the managed agent's YAML
+configuration and upload each skill under that folder. The path is relative to
+the agent's Files root and can include nested directories.
+
+```yaml
+skill_root: team/playbooks
+```
+
+For this configuration, a skill manifest would be at
+`agent://team/playbooks/release-summary/SKILL.md`. Omit `skill_root` to use the
+default `skills/` folder. Each agent loads skills from one configured folder.
+
 The runtime refreshes the catalog on each turn, including when `store: false`.
 OpenAI, Grok, and Anthropic models receive names and descriptions. The model
 can list skills, read a matching skill, and request supporting text by relative
@@ -76,13 +88,13 @@ Keep these limits in mind when uploading skills.
 - Match `name` to the directory name. Use up to 64 lowercase letters, digits,
   and single hyphens between words. Write a description of 1 to 1,024 characters.
 - Discovery checks up to 64 candidate directories among the first 1,000 entries
-  in `skills/`. It skips invalid packages. Both `SKILL.md` and `skill.md` work.
+  in the configured folder. It skips invalid packages. Both `SKILL.md` and `skill.md` work.
 - Use UTF-8 text files up to 64 KiB each. The initial prompt includes up to
   32 KiB of catalog entries and 64 KiB of explicitly requested instructions.
   The model can list and read the remaining discovered skills with tools.
 
 Keep secrets out of skill packages because the model can share their contents
-in chat. Grant write access to `skills/` only to people and services you trust
+in chat. Grant write access to the skill folder only to people and services you trust
 to change the agent's instructions. [Static routes](../project_admin/routes)
 exclude this directory.
 
