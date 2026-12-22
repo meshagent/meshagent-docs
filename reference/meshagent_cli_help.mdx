@@ -40,7 +40,8 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `rooms`: Create, list, and manage rooms in a project
 * `volumes`: Manage durable storage volumes for a room
 * `agent`: Create, list, and manage managed agents in...
-* `files`: Manage persistent room and managed-agent...
+* `artifact`: Manage thread artifacts.
+* `files`: Manage room, managed-agent and thread...
 * `mailbox`: Manage mailboxes for your project
 * `feed`: Manage feeds for your project
 * `subscription`: Manage feed subscriptions for your project
@@ -2603,6 +2604,8 @@ $ meshagent agent storage exists [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--help`: Show this message and exit.
 
 #### `meshagent agent storage cp`
@@ -2625,6 +2628,8 @@ $ meshagent agent storage cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -2648,6 +2653,8 @@ $ meshagent agent storage sync [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--delete`: Remove extra files inside the destination.
 * `--help`: Show this message and exit.
 
@@ -2670,6 +2677,8 @@ $ meshagent agent storage get [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--encoding TEXT`: Text encoding  [default: utf-8]
 * `--help`: Show this message and exit.
 
@@ -2692,6 +2701,8 @@ $ meshagent agent storage rm [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -2714,6 +2725,8 @@ $ meshagent agent storage ls [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -2736,6 +2749,8 @@ $ meshagent agent storage presign [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--method [GET|HEAD|PUT|DELETE]`: [default: GET]
 * `--expires-in INTEGER RANGE`: Lifetime in seconds  [default: 3600; 1&lt;=x&lt;=604800]
 * `--help`: Show this message and exit.
@@ -2861,9 +2876,175 @@ $ meshagent agent use [OPTIONS] [AGENT]
 * `--room TEXT`: Scope the command to this room
 * `--help`: Show this message and exit.
 
+## `meshagent artifact`
+
+Manage thread artifacts. Use files commands to transfer content.
+
+**Usage**:
+
+```console
+$ meshagent artifact [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--install-completion`: Install completion for the current shell.
+* `--show-completion`: Show completion for the current shell, to copy it or customize the installation.
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `list`: List visible artifacts across an agent or...
+* `create`: Create an empty artifact.
+* `get`: Get an artifact's current metadata.
+* `update`: Change the selected fields without...
+* `preview`: Print a short-lived preview URL.
+* `delete`: Permanently remove artifacts, their routes...
+
+### `meshagent artifact list`
+
+List visible artifacts across an agent or in one thread.
+
+**Usage**:
+
+```console
+$ meshagent artifact list [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: Managed agent name  [required]
+* `--room TEXT`: Room owning the agent. Omit for a project agent.
+* `--thread TEXT`: Limit to one thread UUID or URI
+* `--count INTEGER RANGE`: [default: 100; 1&lt;=x&lt;=1000]
+* `--offset INTEGER RANGE`: [default: 0; x&gt;=0]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent artifact create`
+
+Create an empty artifact. Upload files with files cp or files sync.
+
+**Usage**:
+
+```console
+$ meshagent artifact create [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: Managed agent name  [required]
+* `--thread TEXT`: Persisted thread UUID or URI  [required]
+* `--room TEXT`: Room owning the agent. Omit for a project agent.
+* `--name TEXT`: Unique name within this thread  [required]
+* `--title TEXT`
+* `--description TEXT`
+* `--entrypoint TEXT`: [default: index.html]
+* `--metadata TEXT`: JSON object of artifact metadata. Replaces the existing object.
+* `--annotations TEXT`: JSON object of string annotations. Replaces the existing object.
+* `--help`: Show this message and exit.
+
+### `meshagent artifact get`
+
+Get an artifact&#x27;s current metadata.
+
+**Usage**:
+
+```console
+$ meshagent artifact get [OPTIONS] ARTIFACT_ID
+```
+
+**Arguments**:
+
+* `ARTIFACT_ID`: Artifact UUID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: Managed agent name  [required]
+* `--thread TEXT`: Persisted thread UUID or URI  [required]
+* `--room TEXT`: Room owning the agent. Omit for a project agent.
+* `--help`: Show this message and exit.
+
+### `meshagent artifact update`
+
+Change the selected fields without changing the live reference.
+
+**Usage**:
+
+```console
+$ meshagent artifact update [OPTIONS] ARTIFACT_ID
+```
+
+**Arguments**:
+
+* `ARTIFACT_ID`: Artifact UUID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: Managed agent name  [required]
+* `--thread TEXT`: Persisted thread UUID or URI  [required]
+* `--room TEXT`: Room owning the agent. Omit for a project agent.
+* `--name TEXT`
+* `--title TEXT`
+* `--description TEXT`
+* `--entrypoint TEXT`
+* `--metadata TEXT`: JSON object of artifact metadata. Replaces the existing object.
+* `--annotations TEXT`: JSON object of string annotations. Replaces the existing object.
+* `--help`: Show this message and exit.
+
+### `meshagent artifact preview`
+
+Print a short-lived preview URL. Anyone with the link can use it until it expires.
+
+**Usage**:
+
+```console
+$ meshagent artifact preview [OPTIONS] ARTIFACT_ID
+```
+
+**Arguments**:
+
+* `ARTIFACT_ID`: Artifact UUID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: Managed agent name  [required]
+* `--thread TEXT`: Persisted thread UUID or URI  [required]
+* `--room TEXT`: Room owning the agent. Omit for a project agent.
+* `--path TEXT`
+* `--help`: Show this message and exit.
+
+### `meshagent artifact delete`
+
+Permanently remove artifacts, their routes and files.
+
+**Usage**:
+
+```console
+$ meshagent artifact delete [OPTIONS] [ARTIFACT_ID]
+```
+
+**Arguments**:
+
+* `[ARTIFACT_ID]`: Artifact UUID
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: Managed agent name  [required]
+* `--thread TEXT`: Persisted thread UUID or URI  [required]
+* `--room TEXT`: Room owning the agent. Omit for a project agent.
+* `--all`: Delete every artifact in the selected thread
+* `--help`: Show this message and exit.
+
 ## `meshagent files`
 
-Manage persistent room and managed-agent files
+Manage room, managed-agent and thread artifact files
 
 **Usage**:
 
@@ -2906,6 +3087,8 @@ $ meshagent files exists [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--help`: Show this message and exit.
 
 ### `meshagent files cp`
@@ -2928,6 +3111,8 @@ $ meshagent files cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -2951,6 +3136,8 @@ $ meshagent files sync [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--delete`: Remove extra files inside the destination.
 * `--help`: Show this message and exit.
 
@@ -2973,6 +3160,8 @@ $ meshagent files get [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--encoding TEXT`: Text encoding  [default: utf-8]
 * `--help`: Show this message and exit.
 
@@ -2995,6 +3184,8 @@ $ meshagent files rm [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -3017,6 +3208,8 @@ $ meshagent files ls [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -3039,6 +3232,8 @@ $ meshagent files presign [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--method [GET|HEAD|PUT|DELETE]`: [default: GET]
 * `--expires-in INTEGER RANGE`: Lifetime in seconds  [default: 3600; 1&lt;=x&lt;=604800]
 * `--help`: Show this message and exit.
@@ -3607,6 +3802,7 @@ $ meshagent route create [OPTIONS]
 * `-f, --file TEXT`: Path to a RouteSpec YAML or JSON file
 * `--room TEXT`: Room name
 * `--agent TEXT`: Managed agent whose files to publish
+* `--artifact TEXT`: Publish an artifact UUID owned by --agent. Requires IAP by default, pass --no-iap for public access.
 * `-p, --port TEXT`: Published port to route to
 * `--path TEXT`: Public URL path to expose  [default: /]
 * `--content-path, --room-path TEXT`: Room or managed-agent files subpath to serve directly
@@ -3637,6 +3833,7 @@ $ meshagent route update [OPTIONS] DOMAIN
 * `-f, --file TEXT`: Path to a RouteSpec YAML or JSON file
 * `-r, --room TEXT`: Room name to route traffic into
 * `--agent TEXT`: Managed agent whose files to publish
+* `--artifact TEXT`: Publish an artifact UUID owned by --agent. Requires IAP by default, pass --no-iap for public access.
 * `-p, --port TEXT`: Published port to route to
 * `--path TEXT`: Public URL path to expose
 * `--content-path, --room-path TEXT`: Room or managed-agent files subpath to serve directly
@@ -4918,7 +5115,7 @@ $ meshagent room [OPTIONS] COMMAND [ARGS]...
 * `agents`: Interact with agents and toolkits in a room
 * `queue`: Use queues in a room
 * `messaging`: Send and receive messages in a room
-* `storage`: Manage persistent room and managed-agent...
+* `storage`: Manage room, managed-agent and thread...
 * `mounts`: List storage mounts currently ready in a room
 * `service`: Manage services inside a room
 * `developer`: Stream developer logs from a room
@@ -5300,7 +5497,7 @@ $ meshagent room messaging broadcast [OPTIONS]
 
 ### `meshagent room storage`
 
-Manage persistent room and managed-agent files
+Manage room, managed-agent and thread artifact files
 
 **Usage**:
 
@@ -5343,6 +5540,8 @@ $ meshagent room storage exists [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--help`: Show this message and exit.
 
 #### `meshagent room storage cp`
@@ -5365,6 +5564,8 @@ $ meshagent room storage cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -5388,6 +5589,8 @@ $ meshagent room storage sync [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--delete`: Remove extra files inside the destination.
 * `--help`: Show this message and exit.
 
@@ -5410,6 +5613,8 @@ $ meshagent room storage get [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--encoding TEXT`: Text encoding  [default: utf-8]
 * `--help`: Show this message and exit.
 
@@ -5432,6 +5637,8 @@ $ meshagent room storage rm [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -5454,6 +5661,8 @@ $ meshagent room storage ls [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `-r, --recursive`: Include directories recursively
 * `--help`: Show this message and exit.
 
@@ -5476,6 +5685,8 @@ $ meshagent room storage presign [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--thread TEXT`: Persisted thread UUID or URI for --artifact
+* `--artifact TEXT`: Scope agent:// paths to this artifact UUID. Requires --agent and --thread.
 * `--method [GET|HEAD|PUT|DELETE]`: [default: GET]
 * `--expires-in INTEGER RANGE`: Lifetime in seconds  [default: 3600; 1&lt;=x&lt;=604800]
 * `--help`: Show this message and exit.

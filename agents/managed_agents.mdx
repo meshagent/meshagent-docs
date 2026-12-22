@@ -56,11 +56,10 @@ meshagent files sync ./skills/ agent://skills/ --agent assistant
 meshagent agent use assistant --message 'Use $release-summary to announce faster exports and CSV support.'
 ```
 
-For a room agent, run `meshagent agent list --room todos` and copy its ID into
-`AGENT_ID`. The [Files API](../rest_api/files) addresses this agent as `~<agent-id>`.
+For a room agent, select both its room and its name. The [Files API](../rest_api/files) keeps the agent's files separate from shared room files.
 
 ```bash
-meshagent files sync ./skills/ agent://skills/ --agent "~${AGENT_ID}"
+meshagent files sync ./skills/ agent://skills/ --room todos --agent assistant
 meshagent agent use assistant --room todos --message 'Use $release-summary to announce faster exports and CSV support.'
 ```
 
@@ -184,6 +183,7 @@ confirm that the deployed service account can access a secret.
 | External APIs | Use the injected `http.request(...)` interface with a public HTTP(S) URL or a named entry in `connections`. |
 | API credentials | Connection `headers` accept named literal or secret-backed entries; `use_proxy_secret` remains available for Bearer tokens. Deployed calls use the agent's `run_as` identity. |
 | Environment variables | Declare `environment` entries with `name` and either `value` or `secret: {id: ...}`. Embedded Python reads them through `os.getenv()` and `os.environ`. Secret entries need `run_as` with `secrets:read`. |
+| [Thread artifacts](./artifacts) | Add `toolkits: [{type: artifacts}]` to create, edit, search and attach live artifacts in saved conversations. |
 | Built-in web search | Configure `toolkits: [{type: web_search}]`. OpenAI, Grok, and Anthropic use their provider-native search tools; optional domain filters are forwarded. |
 | Web fetch | Configure `toolkits: [{type: web_fetch}]`. OpenAI and Grok receive a `web_fetch` function with `url` and nullable `offset` arguments. Anthropic uses its native web-fetch tool. |
 | Image generation | Configure `toolkits: [{type: image_generation}]` for OpenAI or Grok. OpenAI supports the image settings below; Grok accepts the bare tool without settings. Image results reach the client. Selecting Anthropic with this toolkit returns an explicit error. |
