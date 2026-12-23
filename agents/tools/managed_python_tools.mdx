@@ -370,15 +370,20 @@ cannot grant this exception. Other private destinations remain blocked.
 
 ## Dedicated execution pool
 
-Helm settings under `meshagent.monty` control worker resources, session admission,
-gateway replicas, and autoscaling bounds. The chart configures the managed-agent
-host with `MESHAGENT_MONTY_ENDPOINT`, `MESHAGENT_MONTY_TOKEN`, and
-`MESHAGENT_MONTY_MAX_CONNECTIONS`. These are deployment settings, not agent YAML
-fields. Set `meshagent.monty.enabled=false` to retain local interpreter execution.
+Helm settings under `meshagent.monty` control the execution pool. By default,
+`gatewayAutoscaling` scales gateways from 3 to 20 using CPU and memory metrics.
+The worker controller separately scales workers from 2 to 100 using active and
+queued session demand. Keep at least two replicas of each role for rollouts.
+The chart supplies `MESHAGENT_MONTY_ENDPOINT`, `MESHAGENT_MONTY_TOKEN`, and
+`MESHAGENT_MONTY_MAX_CONNECTIONS` to the managed-agent host. Set
+`meshagent.monty.enabled=false` to retain local interpreter execution.
 
-Capacity exhaustion returns an error before execution. A lost worker or expired
-session fails the tool call without replaying it, since an HTTP request may already
-have taken effect. The execution pool drains active calls during shutdown.
+Queueing and execution share the invocation deadline. During a rollout, retiring
+gateways finish queued and active calls. Retiring workers finish active scripts.
+The caller can reconnect during session setup. Once the script starts, a lost
+worker or gateway fails the call without replay, since an HTTP request may
+already have taken effect. A full queue or expired deadline can still prevent
+admission.
 
 Run `rust/meshagent-monty-service/run-tests.sh` with `MESHAGENT_MONTY_BIN` set to a
 pinned 1.2.0 interpreter to validate the remote transport and the production HTTP
