@@ -407,28 +407,27 @@ name in `meshagent.io/agent.name`. Guardrail calls additionally carry
 `output`), plus the one-based `guardrail.attempt`. Retries use the same metered
 path, so any usage billed by the provider is included in the agent's totals.
 
-In Accounts, use **Cost by Managed Agent** or **LLM Usage by Managed Agent**.
-Select an agent row to see its provider, model, and usage-type breakdown. These
-reports group by agent ID and include anonymous traffic; they do not depend on a
-room name or the identity of a user who can view the conversation. Access to cost
-reports requires billing access, and token reports require usage-report access.
+In Accounts, open **Usage reports** and choose **LLM by managed agent**.
+Switch between **Cost** and **Tokens** or select **Breakdown** on an agent to
+see the provider, model, usage type, quantity and fees. The breakdown follows
+the immutable agent ID, including anonymous calls and agents outside rooms.
+**Cost by managed agent** in **All services** also includes other charges
+associated with that agent.
 
-**Most Active Managed Agents** reports runtime minutes. **Most Active Managed
-Agent Users** reports LLM tokens grouped by managed agent and the user who sent
-the turn, including anonymous users. The separate **Most Active Room
-Participants** report measures connected minutes in rooms. The managed-agent
-runtime emits one activity sample per minute while connected; this is not model
-execution time. Usage recorded before user attribution was available appears as
-`Unknown user` in the managed-agent users report.
+**LLM by managed agent user** groups usage by agent and the user who sent the
+turn. Older records can appear under **Unknown user**. **Most active managed
+agents** measures connected runtime minutes. **Most active room participants**
+measures connected minutes in rooms.
 
-The usage API exposes `cost_by_agent`, `llm_proxy_usage_by_agent`, and
-`llm_proxy_usage_by_agent_user`. Rows contain `agent_id`, `agent_name`, totals,
-and `period_start` when an interval is requested. The user report also includes
-`participant_name`. Accounts displays the name, while the ID remains available
-for filtering and drilldowns. To filter another usage report to a managed agent, pass the annotation
-filter `{"meshagent.io/agent.id": "AGENT_ID"}`. Resource identity is separate from
-the charged principal and originating service-account annotations, so delegation
-does not change which managed agent the report identifies.
+The usage API provides `cost_by_agent` across services. LLM reports use
+`llm_proxy_cost_by_agent`, `llm_proxy_usage_by_agent`,
+`llm_proxy_cost_by_agent_user` and `llm_proxy_usage_by_agent_user`.
+Rows contain `agent_id`, `agent_name`, totals and, for a time series,
+`period_start`. The agent user grouping also includes `participant_name`.
+Filter other reports with `{"meshagent.io/agent.id": "AGENT_ID"}` in
+`annotations`. Add `meshagent.io/agent.user` to narrow the breakdown to one
+agent user. Delegation preserves the managed agent ID while the charged
+principal and originating service account can differ.
 
 ## How a tool call runs
 

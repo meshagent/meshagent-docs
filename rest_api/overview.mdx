@@ -532,8 +532,29 @@ Checkout balances, transactions, subscriptions, and usage reports.
 | `get_checkout_url(project_id, success_url, cancel_url)`                   | `POST /accounts/projects/{project_id}/subscription` | Create subscription checkout; returns `checkout_url`. |
 | `get_credits_checkout_url(project_id, success_url, cancel_url, quantity)` | `POST /accounts/projects/{project_id}/credits`      | Purchase credits checkout; returns `checkout_url`.    |
 | `get_subscription(project_id)`                                            | `GET /accounts/projects/{project_id}/subscription`  | Fetch subscription info.                              |
-| `get_usage(project_id, start?, end?, interval?, report?, users?, room?, provider?, model?, usage_type?)` | `GET /accounts/projects/{project_id}/usage` | Usage reporting with optional filters. |
+| `get_usage(project_id, start?, end?, interval?, report?, users?, room?, provider?, model?, usage_type?, annotations?)` | `GET /accounts/projects/{project_id}/usage` | Usage reporting with optional filters. |
 
+
+### LLM reports
+
+Use `llm_proxy_cost_by_{group}` for costs with billing management access or
+`llm_proxy_usage_by_{group}` for tokens with usage reporting access.
+Replace `{group}` with `provider`, `user`, `room`, `agent`, `agent_user`,
+`app`, `principal` or `origin`. The provider grouping itemizes the model
+and usage type. Cost rows include `cost`, `fees` and their sum in `price`.
+Token totals count each component once and exclude non-token units.
+Agent and agent user reports are limited to managed agents. Use
+`cost_by_provider` to include other services such as room time and storage.
+
+The principal grouping keeps calls without an individual quota subject under
+`principal_type=project`, using the project ID. The origin grouping prefers
+the recorded origin, then the managed agent, then `unattributed`. These
+labels are computed for reports and do not change billing or quotas.
+For a breakdown, pass the same dates and set `annotations` to a JSON object
+with the corresponding `meshagent.io/llm.subject_type` and
+`meshagent.io/llm.subject_id`, or `meshagent.io/llm.origin_subject_type`
+and `meshagent.io/llm.origin_subject_id`. For an agent, use
+`meshagent.io/agent.id`.
 
 ## What’s next?
 - Explore the [Room API overview](../room_api/overview) to work with live collaborative rooms.
