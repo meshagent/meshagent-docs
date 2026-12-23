@@ -30,6 +30,28 @@ meshagent session traces --room gettingstarted --attrs status=error
 
 In [MeshAgent Studio](../interfaces/meshagent_studio), use **Active Sessions** and **Recent Sessions** to inspect sessions across rooms, and use the **Developer Console** inside a room for live logs, traces, metrics, and related runtime activity.
 
+## Stream a page of session data
+
+Studio shows recent records first. Use **Older**, **Newer** or **Jump to time** to inspect other intervals. Search, meter totals and the JSON download cover the loaded page. The TypeScript SDK can start displaying results as soon as the first batch arrives.
+
+```typescript
+import type { SessionTelemetryCursor } from "@meshagent/meshagent";
+
+let cursor: SessionTelemetryCursor | undefined;
+for await (const frame of client.streamSessionTelemetry({
+  projectId, sessionId, signal: "logs"
+})) {
+  if (frame.type === "batch") console.log(frame.rows);
+  else cursor = frame.next ?? undefined;
+}
+```
+
+Pass the returned `cursor` to the next call to read older data. Other signals are `"traces"` and `"metrics"`. Set `abortSignal` to cancel a read when the user leaves the page.
+
+REST clients can send `Accept: application/x-ndjson` to `GET /accounts/projects/{project_id}/sessions/{session_id}/events`, or replace `events` with `spans` or `metrics`. Session access checks apply to every page. Without this header, these endpoints return the original JSON lists.
+
+Each line is a JSON object. A `batch` contains `rows`. Sums and histograms can arrive in either order. A `done` line ends the finite response. Its `next` value is either null or a cursor whose fields should be forwarded unchanged as query parameters. To start at a specific time, send `before` as an exclusive Unix timestamp in milliseconds. An `error` line or a connection closing before `done` indicates a partial result.
+
 ## Room vs session
 
 This distinction is important:
