@@ -37,7 +37,7 @@ For `patch_file`, supply `artifact_id`, `path` and an OpenAI-style update diff. 
 
 An attachment stores `artifact://{artifact_id}` for the live entrypoint or `artifact://{artifact_id}/{encoded_path}` for a specific file. The reference resolves in the enclosing thread. It contains no credentials. Copying it to another thread grants no access.
 
-Studio shows a clickable card. The title and description can be overridden with strings in `metadata.title` and `metadata.description`. Use `metadata.type` for the document type and `annotations.label` for a short badge. The card renders these fields as text. It opens a sandboxed web view with an **Open in new tab** action. Successful artifact edits in chat refresh the open view from tool completion events. External edits are visible when you refresh or reopen the preview.
+Studio shows the artifact's `name` and, when provided, its `description` on the chat card. Set these fields directly. Metadata and annotations remain available in the editor and API. Select the card to open a sandboxed web view or use **Open in new tab** in the viewer. Successful artifact edits in chat refresh the card and the open viewer. Refresh or reopen the preview to see edits made elsewhere.
 
 The **Artifacts** tab lists the current thread's artifacts. Use **Files** to manage content or **Use in chat** to add a reference to your message. The agent menu also has a cross-thread collection limited to conversations you can access.
 
@@ -95,6 +95,8 @@ Use the [Files API](../rest_api/files) on the Files domain for all transfers. Un
 
 Preview links are read-only bearer capabilities for the artifact, including relative assets. They expire after five minutes. Anyone with the link can use it during that period while the issuing principal retains access. Keep links out of persistent messages and logs. Never store secrets in a previewed artifact.
 
+Previews share the Files hostname. Each preview response uses `Content-Security-Policy: sandbox allow-scripts` without `allow-same-origin`, so the document has an [opaque origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox) even when opened in a new tab. Scripts can render the artifact, but they cannot read the Files host's cookies or local storage. Ordinary artifact file downloads disable scripts.
+
 ## Use the CLI
 
 Set `THREAD` to a saved thread UUID or URI. These commands assume the CLI has a selected project.
@@ -102,6 +104,7 @@ Set `THREAD` to a saved thread UUID or URI. These commands assume the CLI has a 
 ```bash
 meshagent artifact create --room todos --agent assistant --thread "$THREAD" \
   --name quarterly-report --title 'Quarterly report' \
+  --description 'Sales and returns by region' \
   --metadata '{"type":"Dashboard"}' --annotations '{"label":"Draft"}'
 meshagent artifact list --room todos --agent assistant --thread "$THREAD" -o json
 ```
@@ -136,6 +139,8 @@ TypeScript and Dart also expose `agent.thread(threadId).artifacts`. In .NET use 
 ## Publish a route
 
 Use **Routes** in Studio or the route CLI to serve the artifact on its own domain. By default both require identity-aware proxy (IAP) access. Use a domain accepted by your environment.
+
+Published content runs under the route's own browser origin. A route binds one hostname to one backend artifact. Give each published artifact a dedicated hostname and avoid reusing it for unrelated content. IAP controls access. Different paths on the same hostname share the [same origin](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy) when the scheme and port match.
 
 ```bash
 meshagent route create --domain "$DOMAIN" --room todos --agent assistant --artifact "$ARTIFACT"
