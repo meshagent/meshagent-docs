@@ -221,7 +221,30 @@ A field cannot be both supplied and inherited in the same request. Project profi
 
 `PUT /accounts/profiles/me` requires `profile:write` and lets users edit their own global names and metadata. It cannot edit global annotations or another account, even when the caller has a project editor role. Project edits never write the global profile.
 
-Sysadmins use these dedicated endpoints:
+### Private metadata
+
+Use `private_metadata` for personal preferences. Only the signed-in owner can read or change it. It is omitted from ordinary account reads, project profile views, directory searches and sysadmin responses. Every authorized application with private read access can read the whole object. Namespace keys by application and keep credentials in the secrets service.
+
+`GET /accounts/profiles/me?include_private_metadata=true` requires both `profile:read` and `profile:private.read`. A write with `private_metadata` requires both `profile:write` and `profile:private.write`. Request the private scopes explicitly.
+
+```http
+PUT /accounts/profiles/me
+Authorization: Bearer {access_token}
+Content-Type: application/json
+
+{
+  "private_metadata": {
+    "example.com/editor": {"theme": "dark", "font": null},
+    "example.com/last-view": null
+  }
+}
+```
+
+Each supplied top-level key replaces its entire value atomically. A top-level `null` deletes that key. Nested nulls remain intact. Omitted keys stay unchanged, so sending `{}` as the private map leaves all preferences in place.
+
+### Administering shared account profiles
+
+Sysadmins use these endpoints to manage shared global fields.
 
 | Route | Purpose |
 | --- | --- |
@@ -236,7 +259,11 @@ Successful updates return `{"ok": true}`. Invalid views, JSON, fields, or inheri
 ### Python SDK examples
 
 ```python
-await client.update_user_profile("me", metadata={"theme": "dark"})
+await client.update_user_profile("me", metadata={"department": "research"})
+await client.update_user_profile(
+    "me", private_metadata={"example.com/editor": {"theme": "dark"}}
+)
+profile = await client.get_user_profile("me", include_private_metadata=True)
 
 await client.update_user_profile(
     user_id,

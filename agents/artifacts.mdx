@@ -23,9 +23,26 @@ Each agent can have one artifacts toolkit. The toolkit runs in the current conve
 | --- | --- |
 | Read | `list_artifacts`, `get_artifact`, `list_files`, `read_file`, `grep_file`, `search_artifacts`, `attach_artifact` |
 | Write | Also `create_artifact`, `update_artifact`, `write_file`, `patch_file` |
+| Download | `save_url_as` with write access and the `web_fetch` toolkit |
 | Delete | Also `delete_file` and `delete_artifact` when `allow_delete: true` and `read_only: false` |
 
 Ask the agent to create a report, write its HTML and assets, then call `attach_artifact` with the artifact UUID. Use relative asset paths such as `./app.js`. The text tools handle UTF-8 files up to 2 MiB. Search is bounded and reports truncation. Use the Files API to upload binary data or larger files.
+
+### Package assets for the viewer
+
+The viewer blocks remote scripts, images, stylesheets, fonts and network requests. Use relative references to files in the artifact, such as `./assets/earth.jpg`. A library or stylesheet can have its own dependencies. Store those locally and update its references too. The built-in [Building artifacts skill](./managed_agents#built-in-skills) covers this workflow.
+
+Add `- type: web_fetch` alongside the writable artifacts toolkit to enable `save_url_as`. For example, the agent can download a texture using these tool arguments.
+
+```json
+{
+  "artifact_id": "40bc77b4-bdc6-4716-8755-c08fc4cd625f",
+  "url": "https://assets.example.org/earth.jpg",
+  "path": "assets/earth.jpg"
+}
+```
+
+The tool accepts public HTTPS domain names on port 443 and files up to 16 MiB. It checks each redirect, allows up to three and sends no MeshAgent credentials. Set `overwrite: true` to replace an existing file. Choose a path with the correct extension and use assets you have permission to share. If downloading is disabled, use the Files API or create an inline asset such as an SVG.
 
 For `patch_file`, supply `artifact_id`, `path` and an OpenAI-style update diff. Omit patch wrappers and file headers. The tool uses the current file ETag to avoid overwriting a concurrent edit.
 
@@ -104,7 +121,7 @@ If you are embedding your own viewer, use the SDK's frame method. The authentica
 2. Target a sandboxed iframe at a separate origin. Submit the ticket in a form-encoded POST body named `ticket` to the exact `action` URL. On .life this is `https://{id}.frame.meshagent.dev/.meshagent/auth`. Never put the ticket in a URL, message, or log.
 3. The service sets a host-only, secure, HTTP-only [partitioned cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#partitioned) and redirects with HTTP 303 to the entrypoint or file. The browser needs to support partitioned cookies for cross-site embedding. A frame session lasts at most 24 hours. Reads recheck the parent credential, applicable identity-aware proxy (IAP) session and thread access. Reopening the Studio link obtains a fresh session.
 
-Use the iframe sandbox flags `allow-scripts allow-same-origin` with the isolated frame hostname. The deployment must allow the embedding origin. Each artifact can load its own scripts, styles, images and data using relative paths. Ordinary Files downloads disable scripts. Upload only content that everyone with access to the artifact should be able to read.
+Create the blank iframe with an empty `sandbox` attribute. Validate the returned action against the artifact ID and isolated frame domain, then set `allow-scripts allow-same-origin` just before submitting the form. Reject same-origin destinations. The deployment must allow the embedding origin. Each artifact can load its own scripts, styles, images and data using relative paths. Ordinary Files downloads disable scripts. Upload only content that everyone with access to the artifact should be able to read.
 
 ## Use the CLI
 
@@ -148,7 +165,7 @@ TypeScript and Dart also expose `agent.thread(threadId).artifacts`. In .NET use 
 
 ## Publish a route
 
-Use **Routes** in Studio or the route CLI to serve the artifact on its own domain. By default both require identity-aware proxy (IAP) access. Use a domain accepted by your environment. The `frame` namespace under the Pages domain is reserved for the viewer.
+In Chat, open **Share artifact**, choose a domain and select private access or **Anyone with the link**. Chat manages one link per artifact. Stop sharing to change its address. Studio’s **Routes** view and the route CLI can also publish an artifact on its own domain. By default both require identity-aware proxy (IAP) access. Use a domain accepted by your environment. The `frame` namespace under the Pages domain is reserved for the viewer.
 
 Published content runs under the route's own browser origin. A route binds one hostname to one backend artifact. Give each published artifact a dedicated hostname and avoid reusing it for unrelated content. IAP controls access. Different paths on the same hostname share the [same origin](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy) when the scheme and port match.
 

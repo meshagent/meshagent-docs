@@ -8,6 +8,18 @@ managed runtime. Their configuration selects models, instructions, tools, and
 optional service-account credentials. You do not need to host a separate tool
 server for an embedded Python tool.
 
+## Chat and turn lifecycle
+
+MeshAgent Chat lists project agents. **New agent** requires the project's `agent_creator` permission. By default, new Chat agents have private threads, artifacts, image generation, web search and web fetch. **Customize** lets you select capabilities and add models from multiple providers. The first model is the default. Enable **Shared threads** to share conversations and artifacts with everyone who can use that agent. Editors can open **Agent settings**, **Skills** and **Permissions** from the agent menu.
+
+When `instructions` is absent or blank, the managed runtime asks the model for short updates during longer tasks. Custom instructions take precedence. Chat shows the latest commentary above the conversation’s tool activity while work is in progress. Expand it to read earlier updates and see the tools used. Providers that omit the commentary phase may send updates as ordinary messages.
+
+To adjust a running turn, type a follow-up and choose **Steer**. Chat shows **Queued** until the agent applies it. Choose **Stop** to interrupt the turn. Steering leaves previous output and completed actions intact.
+
+The managed agent supports [OpenAI mid-turn steering](https://developers.openai.com/api/docs/guides/steering) for text from the current caller on GPT-6 Responses WebSocket connections. It waits for in-progress tools to finish and sends their results on the same connection. Other providers, file updates, and turns with guardrails use the next eligible tool or response boundary. If the provider explicitly declines an update, the agent applies it at that boundary. If the connection to the provider fails after submission, check the result before retrying an unconfirmed update.
+
+Closing Chat or losing the connection lets a server-side turn continue. Tools that require the disconnected client are cancelled. The worker starts its idle grace period once the last connection closes and all queued and running turns finish across the agent process. The default grace period is 30 seconds. A reconnect resets it. Reopen a saved thread to see the result. Explicit interruption, shutdown and loss of worker ownership can still stop a turn.
+
 ## Room managed agents
 
 Use **Agents…** in the room's Studio menu, or add an `agents` entry to a [room Deployment manifest](../services/deployment/deploy_services). Room agents use the same configuration and runtime. Each room has its own agent names and private thread storage. Threads use participant isolation by default.
@@ -96,6 +108,23 @@ Keep secrets out of skill packages because the model can share their contents
 in chat. Grant write access to the skill folder only to people and services you trust
 to change the agent's instructions. [Static routes](../project_admin/routes)
 exclude this directory.
+
+### Built-in skills
+
+The runtime adds skills that match the available tools. A project or room agent with a writable [artifacts toolkit](./artifacts) gets **Building artifacts**. The skill explains how to build a self-contained page, use local assets, and attach it to the conversation. Mention `$building-artifacts` to load it explicitly. An installed skill with the same name takes precedence.
+
+Built-in skills are enabled by default, including when the `skills` entry is omitted. You can make the setting explicit in the agent configuration.
+
+```yaml
+store: true
+toolkits:
+  - type: artifacts
+  - type: web_fetch
+  - type: skills
+    include_default_skills: true
+```
+
+Set `include_default_skills: false` to load only installed skills. The built-in manifests are packaged with the runtime. They do not create files in the agent's `skill_root` or grant new tool permissions.
 
 ## Start with a working tool
 

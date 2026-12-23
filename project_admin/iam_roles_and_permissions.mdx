@@ -166,6 +166,8 @@ See [dedicated room pools](../room_api/overview#dedicated-room-pools) for exampl
 
 Users can edit their own global names and metadata with `profile:write`. Project roles cannot edit global account defaults. Global annotations and editing other accounts require sysadmin endpoints, the OAuth `sysadmin` scope, and registered sysadmin membership.
 
+Only the account owner can access [private profile metadata](../rest_api/overview#private-metadata). Reads require `profile:read` and `profile:private.read`. Writes require `profile:write` and `profile:private.write`. The legacy `profile` scope, project roles and sysadmin access do not grant access to this data.
+
 Editing any project-local user profile, including your own, requires `user_profile_editor`, a token covering the project with `projects:iam.write`, and target membership. The legacy `admin` scope is accepted in place of `projects:iam.write`. Owners and admins inherit the editor permission; developers and ordinary members need an explicit grant.
 
 Project profile reads and listings accept `--view project|user|merged` (default `merged`). All views require project access; `project` returns stored overrides, `user` returns global defaults, and `merged` applies overrides to defaults. Metadata and annotations merge by key.
@@ -255,6 +257,7 @@ OAuth scopes are token scopes, not OpenFGA resource roles. MeshAgent accepts the
 | Scope group | Scopes |
 | --- | --- |
 | Profile | `profile:read`, `profile:write` |
+| Private profile metadata | `profile:private.read`, `profile:private.write` |
 | Project and room boundary | `project/*`, `room/*` |
 | Users | `users:create`, `users:read`, `users:update`, `users:delete` |
 | Projects | `projects:read`, `projects:update`, `projects:iam.read`, `projects:iam.write`, `projects:billing.read`, `projects:billing.write` |
