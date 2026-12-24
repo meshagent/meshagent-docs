@@ -7,15 +7,42 @@ Use `room.sqlite.database("app", namespace=["team"])` to bind a database and nam
 
 Use `api.room(project_id=..., name=...).sqlite.database("app", namespace=["team"])` in Python to bind the database over HTTP. See the [Datasets and SQLite REST API](../rest_api/room_data) for authentication, Arrow IPC streaming, and HTTP routes.
 
+## SQL functions and virtual tables
+
+Room SQLite includes these extensions on every connection. For example, SQLite can generate a random version 4 UUID for each row and return it to the caller without a Python `uuid` import.
+
+```sql
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY DEFAULT (uuid()),
+    title TEXT NOT NULL
+);
+INSERT INTO tasks(title) VALUES ('Send invitations') RETURNING id;
+```
+
+| Feature | Examples |
+| --- | --- |
+| UUIDs | `uuid()` generates an ID. `uuid_blob(id)` and `uuid_str(id)` convert between 16-byte blobs and canonical text. |
+| Regular expressions | `title REGEXP '^Task [0-9]+$'` matches a pattern. Use `regexpi(pattern, title)` for a case-insensitive match. |
+| Math | `sqrt(x)`, `pow(x, y)`, `floor(x)`, `ceil(x)`, `log10(x)` |
+| Percentiles | `median(x)`, `percentile(x, 95)`, `percentile_cont(x, 0.95)`, `percentile_disc(x, 0.95)` |
+| Integer sequences | `SELECT value FROM generate_series(1, 7, 2)` returns 1, 3, 5, 7. |
+| Exact decimals | Store amounts as text. Use `decimal_add('0.1', '0.2')`, `decimal_sum(amount)`, and `ORDER BY amount COLLATE decimal`. |
+| Full-text search | `CREATE VIRTUAL TABLE notes USING fts5(body)` enables queries such as `SELECT body FROM notes WHERE notes MATCH 'meeting' ORDER BY rank`. |
+| Spatial indexes | `CREATE VIRTUAL TABLE boxes USING rtree(id, min_x, max_x, min_y, max_y)` indexes bounding boxes. |
+
+When opening a downloaded backup in another SQLite build, make sure it supports the functions, collations, and virtual tables used by your schema.
+
 ## Table permissions
 
 SQL execution checks every table SQLite resolves, including sources in subqueries, views, triggers, and `INSERT ... SELECT`. The same checks apply to raw SQL, atomic batches, Arrow insertion, and structured search, count, update, and delete filters. A database `execute` grant does not override table read, write, or alter grants. A failed batch authorization rolls back earlier commands and publishes no query handles.
 
 Write-only grants permit ordinary updates and deletes with predicates on the table being changed. Reading other tables, SELECT subqueries, and `RETURNING` require read permission. Creating a table may populate its initial Arrow data; `create_if_not_exists` requires write permission to add data to an existing table.
 
-Raw SQL that mixes DDL with SELECT, including `CREATE TABLE ... AS SELECT` and some complex ALTER operations, also requires explicit reads of the SQLite schema tables used by that statement. The structured schema methods handle SQLite's internal schema maintenance separately. Temporary tables, virtual-table creation, extension loading, and unrecognized authorization actions are rejected. Raw PRAGMA access is restricted to supported read-only operations; table metadata requires read permission on its target, and table-valued PRAGMAs also require permission on their virtual table. Use the settings API for supported configuration changes.
+Virtual tables use the same grants as ordinary tables. `CREATE VIRTUAL TABLE` requires `create_table`. Reading, writing, and dropping a virtual table use its `read`, `write`, and `alter` grants, respectively. SQLite manages the backing tables for FTS5 and R-Tree without separate grants.
 
-Native builds must compile bundled SQLite with `SQLITE_OMIT_XFER_OPT`. Cargo configuration supplies this flag when building from the repository root or the `rust` workspace. Custom packaging must preserve it: SQL operations fail closed when the linked SQLite library lacks this protection. This disables a bulk-copy optimization that otherwise skips source-table authorization; ordinary `INSERT ... SELECT` remains supported.
+Raw SQL that mixes DDL with SELECT, including `CREATE TABLE ... AS SELECT` and some complex ALTER operations, also requires explicit reads of the SQLite schema tables used by that statement. The structured schema methods handle SQLite's internal schema maintenance separately. Temporary tables, runtime extension loading, and unrecognized authorization actions are rejected. Raw PRAGMA access is restricted to supported read-only operations. Table metadata requires read permission on its target, and table-valued PRAGMAs also require permission on their virtual table. Use the settings API for supported configuration changes.
+
+Native builds use `SQLITE_OMIT_XFER_OPT`, `SQLITE_ENABLE_MATH_FUNCTIONS`, and `SQLITE_ENABLE_PERCENTILE`. Cargo supplies these flags when building from the repository root or the `rust` workspace. Custom packaging should preserve all three. SQL operations fail closed if `SQLITE_OMIT_XFER_OPT` is missing because the bulk-copy optimization can skip source-table authorization. Ordinary `INSERT ... SELECT` remains supported.
 
 SQL runs within the selected database. Connections reject `ATTACH`, including in-memory databases and filesystem URIs. `VACUUM` and `VACUUM INTO` are also unavailable because SQLite implements them using an attachment. Use the [SQLite recovery APIs](/room_api/sqlite-recovery) to download snapshots and restore databases. Normal transactions and `PRAGMA optimize` remain available.
 
