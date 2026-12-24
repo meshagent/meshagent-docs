@@ -380,10 +380,11 @@ The chart supplies `MESHAGENT_MONTY_ENDPOINT`, `MESHAGENT_MONTY_TOKEN`, and
 
 Queueing and execution share the invocation deadline. During a rollout, retiring
 gateways finish queued and active calls. Retiring workers finish active scripts.
-The caller can reconnect during session setup. Once the script starts, a lost
-worker or gateway fails the call without replay, since an HTTP request may
-already have taken effect. A full queue or expired deadline can still prevent
-admission.
+During session setup the caller reconnects if a gateway rejects the connection
+or stops responding. Each attempt uses the time left on the original deadline.
+Once the script starts, a lost worker or gateway fails the call without replay,
+since an HTTP request may already have taken effect. A full queue or expired
+deadline can still prevent admission.
 
 Run `rust/meshagent-monty-service/run-tests.sh` with `MESHAGENT_MONTY_BIN` set to a
 pinned 1.2.0 interpreter to validate the remote transport and the production HTTP
