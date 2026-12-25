@@ -116,10 +116,23 @@ return response.json()
 
 `http.request` supports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and
 `OPTIONS`. Pass scalar query values in `params`, custom headers in `headers`,
-and either a JSON value in `json` or a string in `body`. The response exposes
-`status`, `status_code`, `headers`, `text`, `json()`, and `raise_for_status()`.
-HTTP error statuses are returned normally until `raise_for_status()` is called.
-Transport errors and invalid requests raise Python exceptions.
+and either a JSON value in `json` or a string in `body`. Direct HTTPS requests
+and the [secret proxy](../../secrets/http_proxy) negotiate HTTP/2 with upstream
+servers and fall back to HTTP/1.1. The host ignores system proxy settings.
+
+Use `response.status` or `response.status_code` to inspect the HTTP status.
+HTTP errors raise an exception when you call `response.raise_for_status()`.
+Transport errors and invalid requests raise Python exceptions immediately.
+
+The host automatically decompresses gzip, Brotli, deflate, and Zstandard
+responses. Choose the representation that matches the data.
+
+| Response field or method | Result |
+| --- | --- |
+| `response.content` | Body bytes after decompression, before text decoding. Use this for binary files. |
+| `response.text` | Text decoded using a byte order mark or the charset in `Content-Type`. Missing or unknown charsets default to UTF-8. |
+| `response.json()` | The JSON value parsed from `response.text`. |
+| `response.headers` | Lowercase header names. The host omits `set-cookie` and removes `content-encoding` and `content-length` when it decompresses a response. |
 
 ### Request arguments
 
@@ -148,9 +161,9 @@ await http.request(
 | `body` | A string request body. Cannot be combined with a non-null `json` value. |
 
 `response.json()` and `response.raise_for_status()` are synchronous methods after
-the awaited request. Response headers use lowercase names and omit `set-cookie`.
-The interface returns text and JSON; it does not expose streaming responses,
-binary uploads, multipart file uploads, or a Python HTTP client session.
+the awaited request. The host buffers each response. Binary uploads, multipart
+uploads, streaming responses, and access to a Python HTTP client session are
+unsupported.
 
 Connections without secret references make ordinary HTTP requests. Connections
 with a secret use MeshAgent's secret proxy, which checks permission and injects
@@ -305,8 +318,8 @@ Each HTTP request has a 120-second timeout by default. Set
 `MESHAGENT_MONTY_HTTP_TIMEOUT_SECONDS` on the host or
 `meshagent.monty.httpTimeoutSeconds` in Helm to override it. Time spent
 waiting on requests still counts toward the invocation deadline. HTTP request
-data, response bodies, and returned JSON are limited to 1 MiB. Captured logs
-are capped at 16 KiB, and source is limited to 64 KiB per tool.
+data, decompressed response bodies, and returned JSON are limited to 1 MiB each.
+Captured logs are capped at 16 KiB, and source is limited to 64 KiB per tool.
 
 ## Run the local managed-agent end-to-end suite
 

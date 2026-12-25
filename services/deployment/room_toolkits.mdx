@@ -27,6 +27,48 @@ async def report(input):
 
 Dicts, strings, and `None` are also accepted as shorthand for `JsonContent`, `TextContent`, and `EmptyContent`. Use `BinaryContent` for bytes. A streaming client can receive `ErrorContent` as an ordinary item. A raised exception ends the invocation.
 
+## Generate upload chunks
+
+A `yield` in a helper supplies one item to its consumer. Only a `yield` in the tool entrypoint streams a result to the caller. Define helpers at module scope or inside the tool. Use `def` for synchronous iteration and `async def` when a helper needs to await a call or read an async stream.
+
+Pass the generator directly to `insert_stream`, `merge_stream`, or `create_table_from_data_stream`. The client requests one batch at a time. This tool inserts rows into an existing table and returns a single result.
+
+```python
+import pyarrow as pa
+
+def batches(rows, schema, size=500):
+    for start in range(0, len(rows), size):
+        yield pa.Table.from_pylist(rows[start : start + size], schema=schema)
+
+async def import_rows(input):
+    rows = input["rows"]
+    datasets = meshagent.room().datasets
+    schema = await datasets.inspect(table="events")
+    await datasets.insert_stream(table="events", chunks=batches(rows, schema))
+    return {"inserted": len(rows)}
+```
+
+For files, yield bytes. This example processes each downloaded chunk before uploading it.
+
+```python
+async def uppercase(source):
+    try:
+        async for chunk in source:
+            yield chunk.upper()
+    finally:
+        await source.aclose()
+
+async def copy_file(input):
+    files = meshagent.room().files
+    source = files.download_stream(input["source"])
+    await files.upload(input["destination"], uppercase(source))
+    return {"path": input["destination"]}
+```
+
+To consume a helper yourself, use `for` or `async for`. If you stop early, call `chunks.close()` or `await chunks.aclose()` to run the helper's `finally` block. Monty evaluates generator expressions like `(row for row in rows)` eagerly. Use a helper for incremental production.
+
+Use standalone `yield` statements in the helper body, branches, loops, or the `try` body of a `try`/`finally` block. Synchronous helpers also support `yield from`. Assigning the result of `yield`, yielding inside exception handlers or cleanup clauses, and two-way generator methods such as `send()` and `throw()` are unsupported.
+
 ## Execution limits
 
 Each room toolkit invocation defaults to a **256 MiB sandbox memory limit** and a **120-second wall-clock deadline**. Set either limit in the toolkit service's `metadata.annotations` to apply it to every tool in that service.
@@ -57,6 +99,23 @@ In Monty, `meshagent.room()` selects the invocation's room. Set `toolkit.run_as.
 Without `toolkit.run_as`, the room clients use the invoker's grants. In both cases, the invoker needs permission to call the tool, and `context.caller` identifies the invoker. A denied client operation raises `PermissionError`. The configured service account also supplies credentials for [secret-backed HTTP and secret environment variables](../../agents/tools/managed_python_tools).
 
 Use `import pyarrow as pa` for Rust-backed Arrow tables, record batches, schemas, arrays, and scalars. Dataset and SQLite results can go directly into writes, and `async for` reads streamed results batch by batch. Convert Arrow objects to JSON-compatible values for the tool's final result. Files support streaming uploads and downloads. Whole-file `download()` and byte-buffer uploads have a 1 MiB limit in Monty.
+
+## Fetch binary data over HTTPS
+
+Use [`http.request`](../../agents/tools/managed_python_tools#http-and-optional-secrets) for direct requests or named connections. Both direct HTTPS requests and the secret proxy negotiate HTTP/2 when the destination supports it.
+
+This tool takes a public HTTPS URL in `icon_url` and returns the downloaded file as `BinaryContent`. The `response.content` field holds up to 1 MiB of bytes after decompression, before text decoding.
+
+```python
+from meshagent.api.messaging import BinaryContent
+
+async def fetch_icon(input):
+    response = await http.request(input["icon_url"])
+    response.raise_for_status()
+    return BinaryContent(data=response.content)
+```
+
+For text or JSON, use `response.text` or `response.json()`. The toolkit handles character decoding automatically.
 
 ## Call MeshAgent REST APIs as the service account
 
