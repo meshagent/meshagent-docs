@@ -1,13 +1,24 @@
 ---
-title: Thread artifacts
-description: Create and edit a live document or small website in a saved conversation, preview it in chat and optionally publish it.
+title: Versioned artifacts
+description: Build, edit and preview artifacts across conversations. Publish a specific revision to a public or private route.
 ---
 
-An artifact is a named collection of files in one saved thread of a project or room managed agent. It has a stable UUID, a display title, a description, an entrypoint, metadata and annotations. The entrypoint defaults to `index.html`. References show the current contents. There is no revision history.
+An artifact is a named repository of files. A project, room, project managed agent or room managed agent owns it. It has a stable UUID, a name, a title, a description, an entrypoint (default `index.html`), JSON metadata and string annotations. Each new artifact starts with an empty `main` branch.
+
+**A conversation can refer to an artifact without owning it.** You can return to the same artifact from another conversation with the same agent and audience. Deleting a conversation leaves the artifact, its history and its routes intact.
+
+## Edit and preview
+
+1. In Chat or Studio, choose a managed agent with the artifacts toolkit and ask it to create a page and attach it to its reply.
+2. Select the attachment to open the viewer beside the conversation. The viewer follows the latest committed version on `main`. Successful tool calls refresh the open preview. Use **Open in new tab** for the full viewer.
+3. Ask for a change. Open **Version history** to review earlier revisions or another branch. Each row shows the saved message and local time. Selecting a revision pins that preview, so later edits don't change what you're reviewing.
+4. **Restore to main** saves the selected snapshot as a new revision. The original edits remain in history. Use **Publish version** separately to change what a shared link serves.
+
+You can also find artifacts in the agent's **Artifacts** library before starting a new chat. A message attachment contains `artifact://{artifact_id}` or `artifact://{artifact_id}/{encoded_path}`. References carry no credentials. Copying one grants no access.
 
 ## Enable the toolkit
 
-In Studio, edit the managed agent and select an **Artifacts** access level. The equivalent configuration for an agent that can edit artifacts is shown below.
+In Studio, edit the managed agent and select the **Artifacts** access level. A writable toolkit with publishing and deletion disabled looks like this.
 
 ```yaml
 store: true
@@ -15,18 +26,25 @@ toolkits:
   - type: artifacts
     read_only: false
     allow_delete: false
+    allow_publish: false
+  - type: web_fetch
 ```
 
-Each agent can have one artifacts toolkit. The toolkit runs in the current conversation. An agent with saving disabled cannot own artifacts. You can manage artifacts through the API and Studio without enabling the toolkit.
+An agent with saved conversations can have one artifacts toolkit. Enabling the toolkit lets the agent act within the current audience. You can manage repositories with your own permissions even when the toolkit is disabled.
 
-| Access | Tools |
-| --- | --- |
-| Read | `list_artifacts`, `get_artifact`, `list_files`, `read_file`, `grep_file`, `search_artifacts`, `attach_artifact` |
-| Write | Also `create_artifact`, `update_artifact`, `write_file`, `patch_file` |
-| Download | `save_url_as` with write access and the `web_fetch` toolkit |
-| Delete | Also `delete_file` and `delete_artifact` when `allow_delete: true` and `read_only: false` |
+| Capability | Tools | Setting |
+| --- | --- | --- |
+| Inspect and attach | `list_artifacts`, `get_artifact`, `list_files`, `read_file`, `grep_file`, `search_artifacts`, `list_revisions`, `list_branches`, `attach_artifact` | Available in read-only mode |
+| Edit | `create_artifact`, `update_artifact`, `write_file`, `patch_file`, `create_branch`, `merge_revision`, `restore_revision` | `read_only: false` |
+| Import an asset | `save_url_as` | Write access and `web_fetch` |
+| Delete | `delete_file`, `delete_artifact` | Write access and `allow_delete: true` |
+| Publish | `publish_artifact`, `unpublish_artifact` | Write access and `allow_publish: true` |
 
-Ask the agent to create a report, write its HTML and assets, then call `attach_artifact` with the artifact UUID. Use relative asset paths such as `./app.js`. The text tools handle UTF-8 files up to 2 MiB. Search is bounded and reports truncation. Use the Files API to upload binary data or larger files.
+A file edit commits to the selected branch. The default branch is `main`. Publishing changes which revision existing routes serve. The agent tools cannot create a public route. Restoring or merging a revision that removes files requires deletion permission.
+
+When using `write_file`, `patch_file`, `save_url_as`, `delete_file`, `merge_revision` or `restore_revision`, the managed agent supplies a `message` describing the change in one line of up to 256 characters. `list_revisions` returns the saved messages and full revision IDs, newest first.
+
+The text tools handle UTF-8 files up to 2 MiB. Search reports truncation. Use the artifact files SDK for binary data.
 
 ### Package assets for the viewer
 
@@ -37,140 +55,140 @@ Add `- type: web_fetch` alongside the writable artifacts toolkit to enable `save
 ```json
 {
   "artifact_id": "40bc77b4-bdc6-4716-8755-c08fc4cd625f",
+  "message": "Add the daytime texture for the globe",
   "url": "https://assets.example.org/earth.jpg",
   "path": "assets/earth.jpg"
 }
 ```
 
-The tool accepts public HTTPS domain names on port 443 and files up to 16 MiB. It checks each redirect, allows up to three and sends no MeshAgent credentials. Set `overwrite: true` to replace an existing file. Choose a path with the correct extension and use assets you have permission to share. If downloading is disabled, use the Files API or create an inline asset such as an SVG.
+The tool accepts public HTTPS domain names on port 443 and files up to 16 MiB. It checks each redirect, allows up to three and sends no MeshAgent credentials. Set `overwrite: true` to replace an existing file. Choose a path with the correct extension and use assets you have permission to share. If downloading is disabled, use the artifact files SDK or create an inline asset such as an SVG.
 
-For `patch_file`, supply `artifact_id`, `path` and an OpenAI-style update diff. Omit patch wrappers and file headers. The tool uses the current file ETag to avoid overwriting a concurrent edit.
+For `patch_file`, supply `artifact_id`, `path`, `message` and an OpenAI-style update diff. Omit patch wrappers and file headers. The tool checks the branch head to avoid overwriting a concurrent edit.
 
 ```json
-{"path":"index.html","artifact_id":"d00f3409-1b73-49c5-b44e-dba6e3da42fe","diff":"@@\n-<h1>Draft</h1>\n+<h1>Report</h1>"}
+{"path":"index.html","artifact_id":"d00f3409-1b73-49c5-b44e-dba6e3da42fe","message":"Rename the draft heading to Report","diff":"@@\n-<h1>Draft</h1>\n+<h1>Report</h1>"}
 ```
-
-## Preview in chat
-
-An attachment stores `artifact://{artifact_id}` for the live entrypoint or `artifact://{artifact_id}/{encoded_path}` for a specific file. The reference resolves in the enclosing thread. It contains no credentials. Copying it to another thread grants no access.
-
-Studio shows the artifact's `name` and, when provided, its `description` on the chat card. Set these fields directly. Metadata and annotations remain available in the editor and API. Select the card to open the artifact beside the conversation. Drag the divider to resize the panes or double-click it to split them evenly. On narrow screens, use **Back to chat** to return to the conversation. **Open in new tab** opens a full-page Studio viewer. Successful artifact edits in chat refresh the card and the open pane. Refresh or reopen the viewer to see edits made elsewhere.
-
-The **Artifacts** tab lists the current thread's artifacts. Use **Files** to manage content or **Use in chat** to add a reference to your message. The agent menu also has a cross-thread collection limited to conversations you can access.
 
 ## Permissions
 
-A participant-private thread limits access to the same participant as the conversation. A global thread shares its artifacts with everyone allowed to run that agent. Unimpersonated API keys follow the agent's existing `api-key` thread namespace. A room role alone can allow chat with a room agent without giving direct edit access.
+For an agent with participant isolation, each participant has a separate library across that agent's conversations. For shared threads, everyone who can run that agent shares the global library. Unimpersonated API keys follow the existing `api-key` namespace. Changing the agent's isolation switches the visible library. It does not convert private artifacts to shared ones.
 
-| Operation | Authorization |
+| Operation | Direct user access for agent artifacts |
 | --- | --- |
-| List, read, attach or preview | Access to the agent and the parent conversation |
-| Create or edit metadata | Thread access and recursive agent Files `write` at the root |
-| Delete one or all artifacts | Thread access and recursive agent Files `delete` at the root |
-| Write or delete files | Thread access and the corresponding agent Files action on the path |
-| Issue presigned file URLs | Thread access, the file action and `presign` |
-| Publish a route | Access to the artifact, agent administration and route management privileges |
+| List, read, attach or preview | Agent access within the current audience |
+| Create, edit metadata or write files | Recursive agent Files `write` at the root or agent administration |
+| Remove files | Write and recursive `delete` at the root or agent administration |
+| Delete the repository or a branch, publish or withdraw a version | Agent administration within that audience |
+| Add or edit an artifact route | Permission to manage the artifact and the route |
 
-OAuth also requires `agents:run` on the agent, scope for the owning room when applicable, and the matching `agents:files.*` action for direct writes, deletions and delegation. Agent operators, developers and admins have write and delete by default. A chat-only user can ask a write-enabled agent to edit the current thread's artifacts. Choose read-only mode or disable the toolkit when that delegation is inappropriate.
+OAuth requires `agents:run`, scope for the room when applicable, and the corresponding Files permissions for direct edits or `agents:update` for administration. A chat participant can also request the actions you enable in the agent's toolkit. For directly owned room artifacts, room administrators can manage the repository. Other room users need recursive list and read permissions at the room root, plus applicable file permissions to edit. Direct project artifacts require project administration.
 
-Deleting a thread deletes all of its artifacts even if the toolkit cannot delete them directly. Deleting an artifact removes its routes and prevents new reads immediately. The cleanup controller removes the underlying storage asynchronously. Attachments to deleted artifacts become unavailable.
-
-## REST endpoints
-
-Start on the API domain with one of the following agent roots. Encode each name as one URL component.
-
-- Project agent  `/accounts/projects/{project_id}/agents/{agent}`
-- Room agent  `/accounts/projects/{project_id}/rooms/{room}/agents/{agent}`
-
-Append `/threads/{thread_id}/artifacts` for the thread collection. Use the UUID at the end of the saved thread URI. Send your bearer token and use JSON for request bodies.
-
-| Method | Path relative to the agent | Effect |
-| --- | --- | --- |
-| GET | `/artifacts` | List visible artifacts across saved threads |
-| GET | `/threads/{thread_id}/artifacts` | List one thread |
-| POST | `/threads/{thread_id}/artifacts` | Create an empty artifact |
-| DELETE | `/threads/{thread_id}/artifacts` | Delete every artifact in the thread |
-| GET, PATCH, DELETE | `/threads/{thread_id}/artifacts/{id}` | Read, update or delete one artifact |
-| POST | `/threads/{thread_id}/artifacts/{id}/preview` | Get a stable Studio link for the entrypoint or an optional file `path` |
-| POST | `/threads/{thread_id}/artifacts/{id}/frame` | Request a single-use form submission for an embedded viewer |
-
-Lists accept `limit` from 1 to 1000 and a nonnegative `offset`. Responses include `artifacts`, `total`, `can_write` and `can_delete`. The two flags describe the caller's current direct permissions to manage artifacts. File operations check permissions on the requested path. Only `name` is required on create. Use a unique name within the thread, starting with a letter or digit and containing letters, digits, dots, underscores or hyphens.
-
-```json
-{
-  "name": "quarterly-report",
-  "title": "Quarterly report",
-  "description": "Sales and returns by region",
-  "entrypoint": "index.html",
-  "metadata": {"type": "Dashboard", "quarter": 2},
-  "annotations": {"label": "Draft"}
-}
-```
-
-PATCH changes only the provided fields. Metadata is a JSON object and annotations are string pairs. Each object may be up to 16 KiB. Send a replacement object to change it or `{}` to clear it.
-
-Use the [Files API](../rest_api/files) on the Files domain for all transfers. Under a room agent the root is `/v1/projects/{project_id}/rooms/{room}/agents/{agent}/threads/{thread_id}/artifacts/{id}/files/`. Omit `rooms/{room}/` for a project agent. No route is required.
-
-### Studio links and embedded viewers
-
-When Studio is configured, artifact responses include a stable `url` such as `https://studio.meshagent.life/artifacts/{id}`. The link contains no credentials. Each person opening it needs access to the parent thread. The preview endpoint accepts `{}` or `{"path":"viewer/start.html"}` and returns the link with an optional encoded `path`. The legacy `expires_at` field is null or omitted.
-
-If you are embedding your own viewer, use the SDK's frame method. The authenticated `POST /accounts/artifacts/{id}/frame` endpoint also resolves an artifact by UUID alone. The server checks the owning project, room when applicable, agent and thread. Both frame endpoints take the same body as the preview endpoint. To resolve a link by ID alone, use `api.artifact_frame` in Python or Rust, `api.artifactFrame` in TypeScript or Dart, or `api.ArtifactFrame` in .NET.
-
-1. In the response, `url` is the link for opening a new tab. Use `title` for display. Keep the single-use `ticket` in memory until submission. It expires after 60 seconds.
-2. Target a sandboxed iframe at a separate origin. Submit the ticket in a form-encoded POST body named `ticket` to the exact `action` URL. On .life this is `https://{id}.frame.meshagent.dev/.meshagent/auth`. Never put the ticket in a URL, message, or log.
-3. The service sets a host-only, secure, HTTP-only [partitioned cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#partitioned) and redirects with HTTP 303 to the entrypoint or file. The browser needs to support partitioned cookies for cross-site embedding. A frame session lasts at most 24 hours. Reads recheck the parent credential, applicable identity-aware proxy (IAP) session and thread access. Reopening the Studio link obtains a fresh session.
-
-Create the blank iframe with an empty `sandbox` attribute. Validate the returned action against the artifact ID and isolated frame domain, then set `allow-scripts allow-same-origin` just before submitting the form. Reject same-origin destinations. The deployment must allow the embedding origin. Each artifact can load its own scripts, styles, images and data using relative paths. Ordinary Files downloads disable scripts. Upload only content that everyone with access to the artifact should be able to read.
+Deleting an artifact revokes access to the repository and its routes. The cleanup controller reclaims storage asynchronously. Deleting the owning agent, room or project also retires its artifacts.
 
 ## Use the CLI
 
-Set `THREAD` to a saved thread UUID or URI. These commands assume the CLI has a selected project.
+With a project selected, choose an owner using `--agent`, `--room`, both for a room agent, or neither for the project. Create the repository and use its returned `id` as `ARTIFACT`.
 
 ```bash
-meshagent artifact create --room todos --agent assistant --thread "$THREAD" \
+meshagent artifact create --room todos --agent assistant \
   --name quarterly-report --title 'Quarterly report' \
   --description 'Sales and returns by region' \
   --metadata '{"type":"Dashboard"}' --annotations '{"label":"Draft"}'
-meshagent artifact list --room todos --agent assistant --thread "$THREAD" -o json
+meshagent artifact list --room todos --agent assistant -o json
 ```
 
-Set `ARTIFACT` to the returned `id`. Both CLI implementations support the same scope.
+Commit a set of files together and try an edit on another branch.
 
 ```bash
-meshagent files cp ./index.html agent://index.html \
-  --room todos --agent assistant --thread "$THREAD" --artifact "$ARTIFACT"
-meshagent artifact update "$ARTIFACT" --room todos --agent assistant \
-  --thread "$THREAD" --annotations '{"label":"Ready"}'
-meshagent artifact preview "$ARTIFACT" --room todos --agent assistant --thread "$THREAD"
+meshagent artifact commit "$ARTIFACT" --room todos --agent assistant \
+  -m "Initial report" index.html=./index.html assets/style.css=./style.css
+meshagent artifact preview "$ARTIFACT" --room todos --agent assistant
+meshagent artifact branch "$ARTIFACT" review --room todos --agent assistant
+meshagent artifact commit "$ARTIFACT" --room todos --agent assistant \
+  --branch review -m "Review changes" index.html=./revised.html
+meshagent artifact log "$ARTIFACT" --branch review --room todos --agent assistant
 ```
 
-Use `meshagent artifact delete ID` with the same scope to delete a single artifact. Use `--all` in place of the ID only when you want to delete the entire thread's collection.
+Set `REVISION` to the reviewed revision UUID. Use `merge` to bring it into `main` and `publish` to select the exact version to share. Use the resulting main revision for publication if the merge incorporated other changes.
+
+```bash
+meshagent artifact merge "$ARTIFACT" "$REVISION" --room todos --agent assistant
+meshagent artifact log "$ARTIFACT" --room todos --agent assistant
+meshagent artifact publish "$ARTIFACT" "$MAIN_REVISION" --room todos --agent assistant
+```
+
+`restore` (also `rollback`) accepts a revision UUID. `unpublish` withdraws content from all routes while leaving their configuration intact. `delete` accepts a single artifact UUID.
+
+The Rust CLI's `artifact serve --socket` exports a private 9P2000 socket in a directory with mode `0700`. The host selects the owner. If a guest already has that filesystem mounted, set `MESHAGENT_ARTIFACT_MOUNT` to the mount point for the Python CLI and omit all owner flags. Each command uses a separate worktree. Commit before disconnecting.
 
 ## Use the SDK
 
 ```python
 agent = api.room(project_id=project_id, name="todos").agent("assistant")
-artifacts = agent.thread(thread_id).artifacts
+artifacts = agent.artifacts
 item = await artifacts.create(name="report", metadata={"type": "Report"})
 await artifacts.files(item.id).upload(
     "index.html", b"<h1>Sales report</h1>", content_type="text/html"
 )
-reference = item.reference()
-preview = await artifacts.preview(item.id)
-print(preview.url)
+head = (await artifacts.branch(item.id)).head
+snapshot = artifacts.revision_files(item.id, head.revision)
+html = await snapshot.download("index.html")
+print(item.reference(), (await artifacts.preview(item.id)).url)
 ```
 
-TypeScript and Dart also expose `agent.thread(threadId).artifacts`. In .NET use `agent.Thread(threadId).Artifacts`. In Rust use `api.artifacts(target, Some(thread_id))` with a project or room agent Files target.
+TypeScript and Dart also expose `agent.artifacts`. In .NET use `agent.Artifacts`. In Rust use `agent.artifacts()?` or `api.artifacts(target)?`. The collection belongs directly to the selected owner.
+
+## REST endpoints
+
+Use the API domain and encode each room, agent and path segment separately. Requests use bearer authentication. Choose one collection root.
+
+| Owner | Collection |
+| --- | --- |
+| Project | `/v1/projects/{project_id}/artifacts` |
+| Room | `/v1/projects/{project_id}/rooms/{room}/artifacts` |
+| Project agent | `/v1/projects/{project_id}/agents/{agent}/artifacts` |
+| Room agent | `/v1/projects/{project_id}/rooms/{room}/agents/{agent}/artifacts` |
+
+`GET` the collection to list visible artifacts or `POST` a JSON object with the required `name` and optional display fields. Use a unique name of 1–128 letters, digits, dots, underscores or hyphens, starting with a letter or digit. Wait for `state: ready` before editing. Collections return `items` and an optional `next_cursor`. Pass it back as `cursor`.
+
+| Request relative to the collection | Effect |
+| --- | --- |
+| `GET /{id}`, `PATCH /{id}`, `DELETE /{id}` | Read, edit or delete the catalog entry |
+| `GET /{id}/branches`, `POST /{id}/branches` | List branches or create one with `name` and `from_revision` |
+| `GET /{id}/branches/{name}`, `DELETE /{id}/branches/{name}` | Read the head or delete a non-default branch |
+| `GET /{id}/branches/{name}/commits` | Read first-parent history, newest first |
+| `POST /{id}/branches/{name}/commits` | Commit changes based on the current head, including a restore |
+| `POST /{id}/branches/{name}/merges` | Merge a source revision into the selected branch |
+| `GET /{id}/revisions/{revision}`, `GET /{id}/revisions/{revision}/tree` | Read a revision or its file tree |
+| `GET /{id}/revisions/{before}/diff/{after}` | Compare snapshots |
+| `POST /{id}/uploads` | Stage a binary segment of up to 8 MiB for a commit |
+| `/{id}/branches/{name}/files/{path}` | Read and edit branch files |
+| `/{id}/revisions/{revision}/files/{path}` | Read immutable files |
+| `GET /{id}/publication`, `PUT /{id}/publication`, `DELETE /{id}/publication` | Read, set or withdraw the published revision |
+| `POST /{id}/preview`, `POST /{id}/frames` | Request a viewer link or initialize a private frame |
+
+Use a fresh UUID in `Idempotency-Key` per mutation. Repeat the same request with the same key for a retry. Supply the current quoted ETag in `If-Match` when editing or deleting metadata, deleting a branch or changing publication. Commits and merges carry the full `base` head object returned by the branch endpoint.
+
+For branch file writes, send `X-MeshAgent-If-Head` with the branch's `head.version`. Use `If-Match` for an optional file ETag or `If-None-Match: *` for create-only uploads. A single `PUT` accepts up to 32 MiB. Each successful mutation commits a new revision. The branch and revision file endpoints support `GET`, `HEAD`, byte ranges and `?list&prefix=...`. Within a branch you can also delete, create directories, copy and move files. Use the artifact API for these operations. The generic Files domain, presigning and S3-compatible interface do not expose repositories.
+
+## Embed a private preview
+
+Request `POST /{id}/frames` with `{}` for the current main revision, or supply `revision` and an optional relative `path`. For a Studio link, `POST /accounts/artifacts/{id}/frame` resolves the owner and checks the caller's current access. An explicit `revision` pins the returned viewer link. Omitting it makes that link follow `main`. The iframe itself always renders one snapshot.
+
+1. Use `url` for opening the viewer in a new tab. Keep the single-use `ticket` in memory. It expires after 60 seconds.
+2. Validate `action` against the configured frame domain and artifact UUID. Submit a form-encoded POST named `ticket` targeting the sandboxed iframe. Never include the ticket in a URL, message or log.
+3. The frame service sets a secure, host-only, HTTP-only partitioned cookie and redirects to an instance-specific path. The frame remains pinned to the selected revision. Sessions last at most 24 hours. Requests recheck the parent credential, applicable IAP session and artifact access.
+
+Start the blank iframe with an empty `sandbox`. Grant `allow-scripts allow-same-origin` only when submitting to the validated separate origin. The deployment must allow the embedding origin.
 
 ## Publish a route
 
-In Chat, open **Share artifact**, choose a domain and select private access or **Anyone with the link**. Chat manages one link per artifact. Stop sharing to change its address. Studio’s **Routes** view and the route CLI can also publish an artifact on its own domain. By default both require identity-aware proxy (IAP) access. Use a domain accepted by your environment. The `frame` namespace under the Pages domain is reserved for the viewer.
+Use **Share artifact** in Chat to select a domain and private access or **Anyone with the link**. Chat manages one link per artifact. The shared site serves the selected revision, including its assets. Later edits stay private until you publish again. Unpublishing withdraws the content. Removing a link removes the route.
 
-Published content runs under the route's own browser origin. A route binds one hostname to one backend artifact. Give each published artifact a dedicated hostname and avoid reusing it for unrelated content. IAP controls access. Different paths on the same hostname share the [same origin](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy) when the scheme and port match.
+In Studio or the CLI, publish a revision before configuring a route. Give each published artifact its own hostname. The `frame` namespace under the Pages domain is reserved for previews.
 
 ```bash
 meshagent route create --domain "$DOMAIN" --room todos --agent assistant --artifact "$ARTIFACT"
 ```
 
-Use `--no-iap` only to make the routed content public. A public route lets anyone read the published content, including assets beneath the configured path. It grants no editing privileges. A private route checks agent and thread access. For a route manifest, set `backend.agent.name`, optional `backend.agent.room_name`, `backend.agent.artifact_id` and a content path with `targetContent.iap: true` and `targetContent.index: true`. Keep the same IAP setting across all paths.
+Routes default to IAP. Use `--no-iap` only for a public site. A public link grants read access to the published files and no editing privileges. For a route manifest, set `backend.agent.name`, optional `backend.agent.room_name`, `backend.agent.artifact_id` and a content path with `targetContent.iap: true` and `targetContent.index: true`. Use the same IAP setting across paths.

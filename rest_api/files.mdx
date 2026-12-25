@@ -17,17 +17,15 @@ All paths below are relative to the Files domain. Encode each segment separately
 | Room | `/{project_id}/rooms/{room}/{path}` |
 | Project agent | `/{project_id}/agents/{agent}/{path}` |
 | Room agent | `/v1/projects/{project_id}/rooms/{room}/agents/{agent}/files/{path}` |
-| Project agent artifact | `/v1/projects/{project_id}/agents/{agent}/threads/{thread_id}/artifacts/{artifact_id}/files/{path}` |
-| Room agent artifact | `/v1/projects/{project_id}/rooms/{room}/agents/{agent}/threads/{thread_id}/artifacts/{artifact_id}/files/{path}` |
 
-Use names for rooms and agents, and UUIDs for threads and artifacts. Room agent files keep the agent's file permissions. [Artifact files](../agents/artifacts) also require access to their parent thread. A published route is optional.
+Use names for rooms and agents. Room agent files keep the agent's file permissions. [Versioned artifact files](../agents/artifacts#rest-endpoints) use branch and revision URLs on the API domain. They're available without a published route. The SDK selects the correct service for each target.
 
 The old `/{project_id}/agents/~{agent_id}/{path}` endpoint is deprecated. It resolves to the room agent's current storage and returns a `Deprecation` header. Self-hosted operators should migrate existing files before switching writers. New clients should select the room explicitly.
 
 ```python
 agent = api.room(project_id=project_id, name="todos").agent("assistant")
 content = await agent.files.download("skills/release-summary/SKILL.md")
-files = agent.thread(thread_id).artifacts.files(artifact_id)
+files = agent.artifacts.files(artifact_id)
 html = await files.download("index.html")
 ```
 
