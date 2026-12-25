@@ -24,6 +24,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `project`: Manage or activate your meshagent projects
 * `service-account`: Manage service accounts for your project
 * `secret`: Manage user and service account secrets
+* `machine`: Manage project machines
 * `iam`: Manage IAM policies for project resources
 * `sysadmin`: Platform administration; requires sysadmin...
 * `user`: List project users and manage user profiles
@@ -1060,6 +1061,220 @@ $ meshagent secret remove-pull-secret [OPTIONS] SECRET_ID
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--subject TEXT`: service account email, id, key, or name  [required]
+* `--help`: Show this message and exit.
+
+## `meshagent machine`
+
+Manage project machines
+
+**Usage**:
+
+```console
+$ meshagent machine [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--install-completion`: Install completion for the current shell.
+* `--show-completion`: Show completion for the current shell, to copy it or customize the installation.
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `profiles`: List machine profiles available on this...
+* `list`: List machines you can access in this project.
+* `create`: Create a stopped machine unless --start is...
+* `update`: Replace metadata or annotations without...
+* `get`: Show the current and requested state of a...
+* `start`: Start a machine or resume it from its...
+* `stop`: Suspend a machine and save its state.
+* `delete`: Delete a machine and its saved state...
+* `control`: Expose a running Flocker machine's...
+
+### `meshagent machine profiles`
+
+List machine profiles available on this deployment.
+
+**Usage**:
+
+```console
+$ meshagent machine profiles [OPTIONS]
+```
+
+**Options**:
+
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine list`
+
+List machines you can access in this project.
+
+**Usage**:
+
+```console
+$ meshagent machine list [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--filter TEXT`: Filter by part of the name
+* `--count INTEGER RANGE`: Maximum number of results  [default: 100; x&gt;=1]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine create`
+
+Create a stopped machine unless --start is specified. The creator gets admin access.
+
+**Usage**:
+
+```console
+$ meshagent machine create [OPTIONS] NAME
+```
+
+**Arguments**:
+
+* `NAME`: Unique lowercase machine name  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--profile [flocker|flocker-vrooom|flocker-swiftshader|linux|linux-sandbox]`: Choose a profile from machine profiles
+* `--metadata TEXT`: Metadata as a JSON object
+* `--annotations TEXT`: JSON object containing string values
+* `--start`: Start after creation
+* `--wait INTEGER RANGE`: Wait up to this many seconds for the requested state. Zero returns immediately.  [default: 0; x&gt;=0]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine update`
+
+Replace metadata or annotations without changing power. Use &#123;&#125; to clear a field.
+
+**Usage**:
+
+```console
+$ meshagent machine update [OPTIONS] MACHINE
+```
+
+**Arguments**:
+
+* `MACHINE`: Machine name or ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--metadata TEXT`: Metadata as a JSON object
+* `--annotations TEXT`: JSON object containing string values
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine get`
+
+Show the current and requested state of a machine.
+
+**Usage**:
+
+```console
+$ meshagent machine get [OPTIONS] MACHINE
+```
+
+**Arguments**:
+
+* `MACHINE`: Machine name or ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine start`
+
+Start a machine or resume it from its saved state.
+
+**Usage**:
+
+```console
+$ meshagent machine start [OPTIONS] MACHINE
+```
+
+**Arguments**:
+
+* `MACHINE`: Machine name or ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--wait INTEGER RANGE`: Wait up to this many seconds for the requested state. Zero returns immediately.  [default: 0; x&gt;=0]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine stop`
+
+Suspend a machine and save its state.
+
+**Usage**:
+
+```console
+$ meshagent machine stop [OPTIONS] MACHINE
+```
+
+**Arguments**:
+
+* `MACHINE`: Machine name or ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--wait INTEGER RANGE`: Wait up to this many seconds for the requested state. Zero returns immediately.  [default: 0; x&gt;=0]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine delete`
+
+Delete a machine and its saved state permanently.
+
+**Usage**:
+
+```console
+$ meshagent machine delete [OPTIONS] MACHINE
+```
+
+**Arguments**:
+
+* `MACHINE`: Machine name or ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `-y, --yes`: Skip confirmation
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent machine control`
+
+Expose a running Flocker machine&#x27;s authenticated 9P control interface locally.
+
+Use flk machine control meshagent --endpoint PATH -- status in another shell.
+Disconnecting does not stop billing. Use meshagent machine stop to stop the VM.
+
+**Usage**:
+
+```console
+$ meshagent machine control [OPTIONS] MACHINE
+```
+
+**Arguments**:
+
+* `MACHINE`: Machine name or ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--socket PATH`: Private absolute Unix socket path. Defaults to a new temporary directory.
 * `--help`: Show this message and exit.
 
 ## `meshagent iam`
