@@ -11,6 +11,39 @@ To publish a toolkit and its browser UI together, list the toolkit under `servic
 
 Room and project service deployments are available through the [Room Toolkits REST API](../../rest_api/room_toolkits). The HTTP endpoint can invoke a deployed toolkit while the room is stopped. Calls to Datasets and SQLite use room compute and may start the room. Files use persistent storage directly. See the [Datasets and SQLite REST API](../../rest_api/room_data) and the [Files REST API](../../rest_api/files).
 
+## Choose who can call a tool
+
+Set `toolkit.allow` to a list of OpenFGA room relations. A caller who matches any one of them can discover and invoke the tool. Use `allow` on an individual tool to **replace** the toolkit list. An empty list denies everyone, including admins.
+
+For example, this service lets a site user read one fixed file. The caller needs the room's `site_user` relation. The service account needs permission to read the file. The caller receives no file permissions or service account credentials.
+
+```yaml
+version: v1
+kind: Service
+metadata:
+  name: notices
+toolkit:
+  allow: []
+  run_as:
+    email: reader@service.example.meshagent.dev
+    scopes: [rooms:files.read]
+  tools:
+    - type: python
+      name: read_notice
+      allow: [site_user]
+      input_schema: {type: object, properties: {}, additionalProperties: false}
+      source: |
+        async def read_notice(args):
+            notice = await meshagent.room().files.download("notice.txt")
+            return {"notice": notice.decode()}
+```
+
+Use exact relation names such as `[site_user, can_use]`. Room roles are `site_user`, `guest`, `viewer`, `operator`, `developer`, and `admin`. Computed relations are `can_use`, `can_debug`, `can_inventory`, and `can_manage`. The room's `can_use` includes guest through admin. A lone `site_user` does not match it. Roles have no implicit ordering. Use `[operator, developer, admin]` to admit those three roles. Expressions, prefixes, duplicates, and `null` are invalid.
+
+When both lists are omitted, direct calls use the existing `agents.use_tools` grant and project room-role settings. An explicit policy can admit a caller whose role lacks general tool access. Explicit credential restrictions, including `use_tools: false` and `allowed_toolkits`, still apply. This setting grants no room connection, site login, or data permissions.
+
+For a project-wide service the check uses the invoking room. A [room managed agent](../../agents/managed_agents#room-managed-agents) and nested toolkit calls preserve the verified initiating caller for these checks. Changing `run_as` changes execution credentials only.
+
 ## Return or stream content
 
 The typed endpoint passes one `Content` object to the entrypoint. With a streamed WebSocket request, the argument is an async iterator of `Content`. A `JsonContent` input exposes its object as `input.json` and supports `input["field"]`.
@@ -178,7 +211,7 @@ An invocation can be nested up to 16 levels below the initial call. Every call c
 
 ### Permissions and delegated identity
 
-The router checks the calling toolkit's effective credentials on each hop. The effective room grant must allow `agents.use_tools`. If `agents.allowed_toolkits` is set, it must include the target toolkit. When the calling toolkit uses `run_as`, include `rooms:connect` in `toolkit.run_as.scopes` and grant the service account permission to use the target toolkit.
+The router checks each destination's policy against the original verified caller. If the destination omits `allow`, the calling toolkit's effective credentials need `agents.use_tools`. A configured `agents.allowed_toolkits` must include the destination. When the calling toolkit uses `run_as`, include `rooms:connect` in `toolkit.run_as.scopes`.
 
 After a `run_as` hop, the target sees the calling toolkit's service account in `context.caller` and the original verified principal in `context.on_behalf_of`. The router carries forward any verified delegation from the initial call. Otherwise it uses the initial verified caller as the origin. Later hops preserve that origin even when they use different service accounts. When the initial principal is unavailable, `context.on_behalf_of` is `None`.
 

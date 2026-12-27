@@ -145,13 +145,21 @@ When the agent connects, the room server verifies the required toolkit is availa
 
 ### Tool access and permissions
 
-Tool access is controlled by the participant token's `ApiScope.agents` grant:
+A participant needs `register_public_toolkit` or `register_private_toolkit` to publish a toolkit. Private registrations retain their participant visibility rules. Direct access defaults to the participant's `agents.use_tools` grant and `agents.allowed_toolkits` name limits.
 
-- `register_public_toolkit` / `register_private_toolkit`: allow registering public or private toolkits.
-- `use_tools`: required to list or inspect toolkits.
-- `call`: required to invoke tools.
+Use the same [room relations](../../services/deployment/room_toolkits#choose-who-can-call-a-tool) as deployed services to control a hosted toolkit. In Python, set `allow` on `Toolkit`, `@tool`, `FunctionTool`, `ContentTool`, or the `ToolkitChannel` that publishes an agent's task tool. The room server applies the policy when a participant discovers or invokes a published tool. Running a function locally or inside a managed agent does not require a room check.
 
-Public toolkits are visible to any participant with `use_tools`. Private toolkits are only listed for the participant that registered them. Use [API scope grants](../../rest_api/api_scopes) to decide which services or users can register, inspect, and call tools.
+```python
+from meshagent.tools import Toolkit, tool
+
+@tool(allow=["viewer", "admin"])
+async def status() -> str:
+    return "ready"
+
+reports = Toolkit(name="reports", tools=[status], allow=[])
+```
+
+A per-tool list replaces the toolkit list. Here only a caller with `viewer` or `admin` can call `status`. Other tools added to `reports` inherit the closed default. A room server that cannot enforce the policy rejects registration.
 
 ## Related guides
 

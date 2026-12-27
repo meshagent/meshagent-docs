@@ -39,7 +39,9 @@ toolkits:
 
 Use toolkit names, or use `["*"]` to include all supported toolkits available in the room. The runtime exposes tools with object inputs and a single result. It skips streaming tools and omits a toolkit when none of its tools are compatible.
 
-The agent's allowlist authorizes the invocation. For a user-initiated turn, the toolkit sees the agent as `context.caller` and the verified user as `context.on_behalf_of`. Toolkit callbacks to room data use the toolkit's configured service account or the verified user's room data permissions. The user can chat with the agent without direct toolkit access.
+Both room and project agents can use the private `toolkits` and embedded Python `tools` in their own definitions. These entries do not accept `allow` and users cannot invoke them directly. Only a room agent can opt in to deployed room tools.
+
+The agent's name list authorizes an imported tool by default. When the published tool has an [explicit room policy](../services/deployment/room_toolkits#choose-who-can-call-a-tool), the turn's verified caller must match it. The agent's or toolkit's `run_as` account cannot satisfy that policy for the caller. For a user-initiated turn, the toolkit sees the agent as `context.caller` and the verified user as `context.on_behalf_of`. Toolkit callbacks to room data use the toolkit's configured service account or the verified user's room data permissions. The user can chat with the agent without direct toolkit access.
 
 An IAP-protected room site can list its available agents with `GET /.well-known/meshagent/room/agents`. Connect an agent chat client to `/.well-known/meshagent/room/agents/{name}/messages` over a same-origin WebSocket. The browser sends the existing IAP cookie.
 

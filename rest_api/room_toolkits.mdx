@@ -5,7 +5,9 @@ description: Discover and invoke deployed toolkit tools with typed content over 
 
 Use the MeshAgent API base URL to discover deployed toolkits and invoke them by name. These endpoints work while the room is stopped. Tools that use the [Datasets or SQLite REST API](./room_data) may start room compute.
 
-Send an OAuth access token, project API key, or [room participant token](./participant_tokens) as `Authorization: Bearer <token>`. OAuth tokens need `rooms:connect` for the room. The participant grant or the caller's effective room role must allow `agents.use_tools`. If `agents.allowed_toolkits` is present, it must include the toolkit name. The toolkit path segment is the service's `metadata.name`. URL-encode every path segment.
+Send an OAuth access token, project API key, or [room participant token](./participant_tokens) as `Authorization: Bearer <token>`. OAuth tokens need `rooms:connect` for the room. By default, direct calls require `agents.use_tools`. A configured [room toolkit policy](../services/deployment/room_toolkits#choose-who-can-call-a-tool) checks the caller's room relations instead. Explicit `use_tools: false` and toolkit name limits still apply. The toolkit path segment is the service's `metadata.name`. URL-encode every path segment.
+
+Discovery returns only authorized tools and omits empty toolkits. A previous listing does not grant invocation rights. The server evaluates the selected tool on every call, including over SSE, WebSockets, and MCP. A denied HTTP invocation returns `403 permission_denied`. MCP reports a hidden tool as unknown.
 
 The tool function can read the authenticated caller from `context.caller`. See [caller context](../services/deployment/room_toolkits#caller-context) for how the credential determines the principal's `name`.
 
