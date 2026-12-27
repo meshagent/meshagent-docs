@@ -13,7 +13,7 @@ MeshAgent ships three convenience constructors:
 Use these helpers when you want broad access, then override individual fields when you need to lock things down.
 
 ## Scope fields
-Each top-level field is a grant for one Room API surface. If a grant object is absent, that API surface is denied. When a grant object is present, `None` in an allowlist generally means unrestricted access within that grant. Tunnels are opt-in: when `tunnels` is absent, tunnel access is denied.
+Each top-level field is a grant for one Room API surface. An absent grant normally denies access to that surface. A published [room tool](#agents) can allow specific callers through a separate policy. Within a grant, `None` in an allowlist generally means unrestricted access. Tunnel access requires the `tunnels` grant.
 
 ### `livekit`
 `LivekitGrant` contains an optional `breakout_rooms` list. When omitted, any breakout room may be joined. When provided, only the named breakout rooms can be joined.
@@ -96,7 +96,9 @@ Repository patterns can be exact names or prefixes ending in `*`. If `registry` 
 ### `agents`
 `AgentsGrant` exposes boolean switches for registering agents or toolkits (`register_agent`, `register_public_toolkit`, `register_private_toolkit`) and for invoking the Agents API (`call`, `use_agents`, `use_tools`). They default to `True` to match the typical agent workflow.
 
-Use `allowed_toolkits` to restrict tool use to specific toolkit names. When `allowed_toolkits` is omitted, the participant may use any toolkit allowed by the rest of the grant.
+Use `allowed_toolkits` to restrict tool use to specific toolkit names. Omitting it removes the name restriction. Direct calls to published room tools require `use_tools` by default.
+
+A [room toolkit policy](../services/deployment/room_toolkits#choose-who-can-call-a-tool) can grant access to a specific tool through the caller's OpenFGA room relations. For example, `allow: [site_guest, site_user, site_owner]` admits all three [site roles](../project_admin/iam_roles_and_permissions#site-roles-and-tool-access) without granting general tool access. An explicit `use_tools: false` or a toolkit name restriction still applies. The tool's `run_as` identity supplies execution credentials only.
 
 ### `llm`
 `LLMGrant` controls room-scoped LLM proxy access.

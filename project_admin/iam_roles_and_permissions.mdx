@@ -197,7 +197,7 @@ See [User profiles in the REST API](../rest_api/overview#user-profiles) for SDK 
 
 ## Room, Agent, and Repository Roles
 
-These roles apply to resource policies for rooms and repositories. They also describe the effective role set used for room and agent access decisions.
+Rooms, agents, and repositories share these resource roles. Rooms also support `guest` and the [three site roles](#site-roles-and-tool-access).
 
 | Role | Controls | What it allows |
 | --- | --- | --- |
@@ -207,14 +207,46 @@ These roles apply to resource policies for rooms and repositories. They also des
 | `admin` | Resource administration | Manage the resource and receive full room API scope where applicable. |
 | `list` | Resource discoverability | Include the resource in listings without granting full resource use by itself. |
 
-For rooms, `viewer`, `operator`, `developer`, and `admin` map to room API scopes:
+The default room roles map to the following participant scopes. A project's `room_roles` settings can change these defaults.
 
 | Resource role | Room API scope |
 | --- | --- |
-| `viewer` | Livekit access, read-only messaging list access, and service listing. |
+| `guest`, `viewer` | LiveKit access, read-only messaging list access, and service listing. |
 | `operator` | `ApiScope.user_default()`. |
 | `developer` | `ApiScope.agent_default(tunnels=True)` with admin config disabled. |
 | `admin` | `ApiScope.full()`. |
+
+### Site roles and tool access
+
+Grant `site_guest`, `site_user`, or `site_owner` on the room that hosts a signed-in site. All three let the holder sign in to the site. None alone grants a room connection, file access, general tool use, or room administration. A site guest still needs to sign in.
+
+Sites can choose what each role can do through [room toolkit policies](../services/deployment/room_toolkits#choose-who-can-call-a-tool). For example, a booking site could use these policies.
+
+| Tool | Who can call it | Tool policy |
+| --- | --- | --- |
+| `view_calendar` | All three site roles | `allow: [site_guest, site_user, site_owner]` |
+| `book_slot` | Site users and site owners | `allow: [site_user, site_owner]` |
+| `set_hours` | Site owners only | `allow: [site_owner]` |
+
+The roles are independent OpenFGA relations. A caller with only `site_owner` does not match `allow: [site_user]`. Other room roles can also permit site sign-in. The `site_user` flag in a room role override controls sign-in eligibility without granting the `site_user` relation.
+
+Use unprefixed relation names such as `can_use` in `allow`. A match on any one listed relation lets the verified caller discover and invoke that tool, subject to [credential restrictions](../rest_api/api_scopes#agents). A tool's list replaces the toolkit's list. Use `allow: []` to deny everyone. Omitting both lists preserves the existing `agents.use_tools` requirement for direct calls.
+
+The tool's `run_as` account supplies execution credentials after the caller qualifies. A role granted only to that account cannot authorize the caller.
+
+### Check a room relation
+
+As a project member, send the following body to `POST /accounts/projects/{project_id}/access:test` to check your own `site_owner` relation. Replace `ROOM_ID` with the room's ID.
+
+```json
+{
+  "subject": {"type": "user", "id": "me"},
+  "resource": {"type": "room", "id": "ROOM_ID"},
+  "relation": "site_owner"
+}
+```
+
+The response's `allowed` field reports the result for that one relation. The API takes a single relation name and `allow` takes a list of names. Neither evaluates CEL or OpenFGA model expressions.
 
 ## Group Roles
 
@@ -282,8 +314,8 @@ Effective permissions are the checks MeshAgent evaluates after combining direct 
 
 | Permission | Applies to | Satisfied by | What it controls |
 | --- | --- | --- | --- |
-| `room.can_use` | Rooms | `viewer`, `operator`, `developer`, or `admin` on the room | Whether the subject can use the room. |
-| `room.accessible` | Rooms | `list` or `room.can_use` | Whether the room is visible or otherwise accessible to the subject. |
+| `room.can_use` | Rooms | `guest`, `viewer`, `operator`, `developer`, or `admin` on the room | Whether the subject has a room use role. Site roles alone do not satisfy this check. |
+| `room.accessible` | Rooms | `list`, `room.can_use`, or `room.can_access_files` | Whether the room is visible or otherwise accessible to the subject. |
 | `room.can_inventory` | Rooms | Project `room_inventory` | Whether the subject can inspect room inventory. |
 | `room.can_debug` | Rooms | Room `developer`, room `admin`, or project `room_manager` | Whether the subject can use room debugging surfaces. |
 | `room.can_manage` | Rooms | Room `admin` or project `room_manager` | Whether the subject can manage the room. |
@@ -306,7 +338,7 @@ Effective permissions are the checks MeshAgent evaluates after combining direct 
 
 Room API scopes are embedded in participant tokens. They are not project roles. They control what a connected participant can call inside a room.
 
-If a grant object is absent, that API surface is denied. When a grant object exists, `None` in an allowlist generally means unrestricted access within that grant, and a boolean set to `false` disables that operation.
+An absent grant normally denies the corresponding API surface. A [published room tool](#site-roles-and-tool-access) can admit a caller whose role lacks general tool access. Explicit credential restrictions still apply. Within a grant, `None` in an allowlist generally means unrestricted access and a boolean set to `false` disables that operation.
 
 ### `livekit`
 
@@ -431,8 +463,8 @@ If `containers.registry` is absent, registry list, pull, run, and write checks a
 | `agents.register_private_toolkit` | Private toolkit registration | Allows registering private toolkits. |
 | `agents.call` | Agent calls | Allows invoking the Agents API. |
 | `agents.use_agents` | Agent use | Allows using agents. |
-| `agents.use_tools` | Tool use | Allows using tools. |
-| `agents.allowed_toolkits` | Toolkit allowlist | `None` allows all toolkits. A list restricts access to the named toolkits. |
+| `agents.use_tools` | Tool use | Default permission for direct tool calls. An explicit `false` blocks calls even when the caller matches a tool's `allow` list. |
+| `agents.allowed_toolkits` | Toolkit allowlist | A list limits access to the named toolkits. `None` removes this name restriction. Each tool's policy still applies. |
 
 ### `llm`
 
@@ -476,12 +508,19 @@ If `containers.registry` is absent, registry list, pull, run, and write checks a
 
 Use MeshAgent Studio for day-to-day member management. Use the CLI or SDKs when provisioning access from automation.
 
+For example, inspect a room's policy before assigning a user the site owner role. `iam grant` replaces that subject's direct roles on the resource. Repeat `--role` for each additional role to keep.
+
 ```bash
-meshagent iam policy --project-id <project-id> --resource-type room --resource-id <room-id>
-meshagent iam grant --project-id <project-id> --resource-type room --resource-id <room-id> \
-  --subject-type user --subject-id <user-id> --role viewer
-meshagent iam revoke --project-id <project-id> --resource-type room --resource-id <room-id> \
-  --subject-type user --subject-id <user-id> --role viewer
+meshagent iam policy --project-id "$PROJECT_ID" --resource-type room --resource-id "$ROOM_ID"
+meshagent iam grant --project-id "$PROJECT_ID" --resource-type room --resource-id "$ROOM_ID" \
+  --subject-type user --subject-id "$USER_ID" --role site_owner
+```
+
+To remove **all** of that user's direct roles on the room, run the following command. Roles inherited through groups or public grants still apply.
+
+```bash
+meshagent iam revoke --project-id "$PROJECT_ID" --resource-type room --resource-id "$ROOM_ID" \
+  --subject-type user --subject-id "$USER_ID"
 ```
 
 ## Related Guides
