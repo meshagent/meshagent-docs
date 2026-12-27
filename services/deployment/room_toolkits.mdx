@@ -38,7 +38,15 @@ toolkit:
             return {"notice": notice.decode()}
 ```
 
-Use exact relation names such as `[site_user, can_use]`. Room roles are `site_user`, `guest`, `viewer`, `operator`, `developer`, and `admin`. Computed relations are `can_use`, `can_debug`, `can_inventory`, and `can_manage`. The room's `can_use` includes guest through admin. A lone `site_user` does not match it. Roles have no implicit ordering. Use `[operator, developer, admin]` to admit those three roles. Expressions, prefixes, duplicates, and `null` are invalid.
+The room relations `site_guest`, `site_user`, and `site_owner` all allow site sign-in. Each is independent. None grants a room connection, file access, or general tool access on its own. A `site_owner` needs an explicit `site_user` grant to match the example above.
+
+| Who should have access | Tool policy |
+| --- | --- |
+| Anyone with one of the three site roles | `allow: [site_guest, site_user, site_owner]` |
+| Site users and site owners | `allow: [site_user, site_owner]` |
+| Site owners only | `allow: [site_owner]` |
+
+Other room roles are `guest`, `viewer`, `operator`, `developer`, and `admin`. Computed relations are `can_use`, `can_debug`, `can_inventory`, and `can_manage`. The room's `can_use` includes guest through admin and excludes site-only roles. A room role that permits site login doesn't confer a site relation. Use exact relation names. Expressions, prefixes, duplicates, and `null` are invalid.
 
 Use `[admin]` to require the room's admin role. `[can_manage]` also admits project room managers. New service accounts receive that project permission by default.
 
