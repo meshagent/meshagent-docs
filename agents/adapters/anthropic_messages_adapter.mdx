@@ -4,6 +4,14 @@ title: "Anthropic Messages Adapter"
 
 The Anthropic Messages adapter is an `LLMAdapter` implementation for Anthropic's Messages API. It enables MeshAgent agents to use Claude models, handle tool calls, and stream responses while preserving MeshAgent toolkit behavior.
 
+## Using Claude 5.6
+
+Set `model="claude-opus-5-6"` or `model="claude-sonnet-5-6"` when creating the adapter. Each model supports a context window of 1 million tokens and up to 128,000 output tokens.
+
+Both models use adaptive thinking. Omit sampling parameters such as `temperature`, `top_p`, and `top_k`, and let the model choose when to call tools.
+
+Before using Opus 5.6, check [Anthropic's data retention requirements](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide) for your workspace.
+
 ## Key features
 - **Model defaults:** Reads the model name from the constructor (`model=`) or the `ANTHROPIC_MODEL` environment variable. Override per call by passing `model` to `create_response()`.
 - **Max token defaults:** Reads `max_tokens` from the constructor or `ANTHROPIC_MAX_TOKENS`.
@@ -18,7 +26,7 @@ The Anthropic Messages adapter is an `LLMAdapter` implementation for Anthropic's
 ```python Python
 AnthropicMessagesAdapter(
     model: str = "claude-3-5-sonnet-latest",
-    max_tokens: int = 1024,
+    max_tokens: int | None = None,
     client: Optional[Any] = None,
     message_options: Optional[dict] = None,
     provider: str = "anthropic",
@@ -34,7 +42,7 @@ AnthropicMessagesAdapter(
 - `max_tokens` - cap on output tokens per response.
 - `client` - reuse an existing Anthropic client; otherwise the adapter builds one via `meshagent.anthropic.proxy.get_client`.
 - `base_url` - override the provider base URL used when the adapter creates its own client. Defaults to `ANTHROPIC_BASE_URL` when omitted.
-- `message_options` - extra parameters passed to `messages.create` (for example `temperature`, `top_p`, `tools`, `betas`).
+- `message_options` - extra parameters for the Messages API, such as `tools` and `betas`.
 - `provider` - label emitted in telemetry and logs.
 - `log_requests` - when true, uses a logging HTTP client for debugging.
 - `context_management` - `auto` enables Anthropic beta context management compaction edits only for Claude model versions newer than `4.5` (for example `claude-sonnet-4-6`); `none` disables automatic compaction configuration.
