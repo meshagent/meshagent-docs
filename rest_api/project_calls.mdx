@@ -1,0 +1,110 @@
+---
+title: Project calls
+description: Set up WebRTC audio and video, watch participant state, and moderate a call from a browser, backend, or CLI.
+---
+
+Use a project call for two to eight people or services. Media flows through the WebRTC worker. A dashboard or bot can use a WebSocket alone to follow the call and, when acting as the creator, moderate it. A media peer can use its own WebRTC data channel for the same controls. Either connection can work independently.
+
+## Invite participants
+
+Send requests to the project API base `/accounts/projects/{project_id}/media`. Each participant needs project membership and an account bearer credential. A project API key acts as its service account. OAuth access tokens need `media:call`. User tokens also need `project/{project_id}` or `project/*`. If you added the scope to an OAuth registration, authorize again to receive it. Room tokens and LiveKit grants do not grant access.
+
+1. Have each invitee call `GET /identity` and share their `participant_id` with the creator. The ID represents an account in this project. Two keys for the same service account share a seat.
+2. As the creator, send `POST /calls` with JSON `{"invitees":["<participant_id>"],"video":true}`. The response includes `call_id`, `video`, and `participants` in fixed seat order. The creator occupies seat zero.
+3. Send the call ID to the invitees through your application. Each can retrieve the roster with `GET /calls/{call_id}`. A removed participant loses access to this call.
+
+A call without media peers expires after **45 seconds**, even if a dashboard is watching. A new media peer has 20 seconds to connect. A connected peer keeps its seat through silence and mute without an HTTP lease renewal. Access is rechecked while connected. Joining twice returns 409. An inaccessible or ended call returns 404.
+
+## Watch and moderate from the CLI
+
+Use `meshagent media identity` to obtain your own ID. Repeat `--invite` for each additional participant. These commands use the active project by default and accept `--project-id`.
+
+```bash
+meshagent media create --invite "$GUEST_ID" --video -o json
+meshagent media state "$CALL_ID" --watch -o json
+```
+
+The second command writes one full snapshot per line, starting with the current roster. Run the following commands in another terminal using the creator's identity. Use the project participant ID from the roster.
+
+```bash
+meshagent media mute "$CALL_ID" "$GUEST_ID"
+meshagent media allow-unmute "$CALL_ID" "$GUEST_ID"
+meshagent media kick "$CALL_ID" "$GUEST_ID"
+```
+
+A moderator mute blocks audio for everyone and persists across reconnects. Allowing unmute releases the restriction. The guest stays muted until they choose to unmute. Kicking stops forwarding media, closes their control connections, and prevents rejoining this call. Update your UI from participant events. A browser can continue playing buffered frames briefly or take longer to report a transport disconnect. To silence someone only for yourself, use your SDK's local playback control.
+
+## Connect a dashboard
+
+Use an authenticated SDK client. Each method below resolves after the initial snapshot. Omit the session ID for a dashboard. Supply your own active session ID to control its forwarding, layer preferences, and departure.
+
+| SDK | Open a dashboard | Follow state | Close the socket |
+| --- | --- | --- | --- |
+| JavaScript and TypeScript | `await client.openMediaCallControls(projectId, callId, {onChange})` | `onChange(state)` | `controls.dispose()` |
+| Python | `async with client.open_media_call_controls(project_id, call_id) as controls` | `async for state in controls.changes()` | Exit the context |
+| Dart | `await client.openMediaCallControls(projectId, callId)` | `controls.state` and `controls.changes` | `await controls.close()` |
+| .NET | `await client.OpenMediaCallControls(projectId, callId)` | `controls.State` and `controls.StateChanged` | `await using` |
+| Rust | `client.open_media_call_controls(project, call_id, None, Default::default()).await?` | `controls.changes()` | `controls.close()` |
+
+For example, a Python UI can show who is speaking and whether someone is prevented from unmuting.
+
+```python
+async with client.open_media_call_controls(project_id, call_id) as controls:
+    async for state in controls.changes():
+        for person in state.participants:
+            print(person.participant_id, person.presence, person.speaking,
+                  person.muted, person.moderator_muted, person.camera_on)
+```
+
+### Use the WebSocket protocol directly
+
+Connect over WSS to one of these paths under the project media base.
+
+- `/calls/{call_id}/control` observes the call. The creator can moderate without a media session. `leave` closes the observer. `media` and `layers` return 409.
+- `/calls/{call_id}/sessions/{session_id}/control` also operates your own live peer. `leave` disconnects that peer. If you rejoin, open a new socket for the new session.
+
+Native clients can send an `Authorization: Bearer <token>` header. Browser clients offer subprotocols `meshagent.media.v1` and `meshagent-token.<token>`. The server selects only `meshagent.media.v1`. Keep credentials out of URLs and logs. Use an individual access token in browsers and keep service account keys on your backend.
+
+Dashboard connections do not add participant minutes or change presence. Each identity can open up to four sockets per call. Reconnect with a fresh credential when needed and use the new snapshot to rebuild your UI.
+
+The first `snapshot` contains `self`, `participants`, `active_speaker`, and `revision`. A `participant` event carries the full changed seat, the current speaker ID or null, and the new revision. A slow reader can receive a replacement snapshot. Ignore older revisions and request `state` after a gap. The SDKs do this automatically.
+
+Send JSON text with a positive 32-bit `id`. Match responses by `id`. Reads return status 200, changes return 204, and successful `leave` and `end` close the connection without a reply.
+
+| Command | Who can send it |
+| --- | --- |
+| `{"id":1,"op":"identity"}`, `{"id":2,"op":"get"}`, `{"id":3,"op":"state"}` | Anyone on the roster |
+| `{"id":4,"op":"mute","participant_id":"…"}` | Creator targeting another participant |
+| `{"id":5,"op":"allow_unmute","participant_id":"…"}` | Creator |
+| `{"id":6,"op":"kick","participant_id":"…"}` | Creator |
+| `{"id":7,"op":"media","muted":true,"camera_on":false}` | Own session. Use only `muted` on an audio call |
+| `{"id":8,"op":"layers","layers":["off","high"]}` | Own video session |
+| `{"id":9,"op":"leave"}` | Any connected client |
+| `{"id":10,"op":"end"}` | Creator |
+
+## Attach WebRTC media
+
+Create one peer connection per participant with bundled Opus audio and optional VP8 video. Use a send/receive transceiver for each type and one extra receive-only transceiver of each type for every remote participant after the first. A stream named `seat-1` belongs to index 1 of the roster. For three simulcast layers, send distinct RIDs in increasing resolution order, for example `q`, `h`, and `f` from a 1280 × 720 source.
+
+1. If you want in-band controls, create the reliable, ordered, negotiated `control` data channel with ID 0 before the offer. Attach `MediaCallControls` before applying the answer. A media-only peer can omit the channel.
+2. Send raw offer SDP as `application/sdp` to `POST /calls/{call_id}/sessions`. The result includes `session_id` and `answer`. If provided, install the `ice_servers` with their temporary TURN credentials before starting ICE gathering. Apply the local offer and then the remote answer. Keep the response private.
+3. If the result includes `control: "webrtc-v1"` and `events: "participants-v1"`, the data channel accepts the commands and participant events above. For an external control UI, use the session-specific socket. Closing the WebSocket leaves the peer connected.
+
+The CLI can exchange SDP on behalf of an external peer. It does not access capture devices. Use a new private answer file, or pass `-` for a pipe.
+
+```bash
+meshagent media join "$CALL_ID" --offer offer.sdp --answer session.json
+meshagent media set-media "$CALL_ID" "$SESSION_ID" --mute --camera-off
+meshagent media layers "$CALL_ID" "$SESSION_ID" off high
+meshagent media leave "$CALL_ID" "$SESSION_ID"
+```
+
+Layer preferences are in roster order, including the ignored self slot. Use `auto`, `low`, `medium`, `high`, or `off`. The worker may fall back when a layer is unavailable or packet loss rises. To set preferences over HTTP, send `{"layers":["off","high"]}` to `POST /calls/{call_id}/sessions/{session_id}/layers`.
+
+Use `DELETE /calls/{call_id}/sessions/{session_id}` to leave your seat, or `DELETE /calls/{call_id}` as creator to end the call. Stop local capture tracks when leaving. Machine desktops have separate permissions and controls.
+
+## Report usage
+
+With project usage permission, run `meshagent media usage -o json` for the previous 24 hours. Use `--start` and `--end` with timezone-aware timestamps for a window of up to 93 days. The endpoint is `GET /accounts/projects/{project_id}/webrtc-usage?start=…&end=…`.
+
+Voice and video count each connected participant once. Divide `connected_seconds` by 60 for participant minutes. Display time measures Machine viewers separately. Uploads count bytes received by the media worker and downloads count bytes sent. Relayed traffic counts once. Reports can lag behind the call. Check the returned `warnings` before using the totals.

@@ -24,6 +24,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `project`: Manage or activate your meshagent projects
 * `service-account`: Manage service accounts for your project
 * `secret`: Manage user and service account secrets
+* `media`: Manage project calls and WebRTC usage
 * `iam`: Manage IAM policies for project resources
 * `sysadmin`: Platform administration; requires sysadmin...
 * `user`: List project users and manage user profiles
@@ -1060,6 +1061,294 @@ $ meshagent secret remove-pull-secret [OPTIONS] SECRET_ID
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--subject TEXT`: service account email, id, key, or name  [required]
+* `--help`: Show this message and exit.
+
+## `meshagent media`
+
+Manage project calls and WebRTC usage
+
+**Usage**:
+
+```console
+$ meshagent media [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--install-completion`: Install completion for the current shell.
+* `--show-completion`: Show completion for the current shell, to copy it or customize the installation.
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `identity`: Print your project participant ID to share...
+* `create`: Create a call with one to seven invitees.
+* `get`: Show the fixed roster in seat order, with...
+* `join`: Exchange SDP for an external peer.
+* `state`: Show presence, mute, camera and active...
+* `mute`: As creator, mute a participant for...
+* `allow-unmute`: As creator, let a participant choose to...
+* `kick`: As creator, remove a participant and...
+* `set-media`: Control forwarding for your own live session.
+* `layers`: Select incoming simulcast video quality...
+* `leave`: Disconnect your media session.
+* `end`: As creator, end the call for everyone.
+* `usage`: Report participant minutes, Machine viewer...
+
+### `meshagent media identity`
+
+Print your project participant ID to share with the call creator.
+
+**Usage**:
+
+```console
+$ meshagent media identity [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media create`
+
+Create a call with one to seven invitees. Share its ID before the empty call expires in 45 seconds.
+
+**Usage**:
+
+```console
+$ meshagent media create [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--invite TEXT`: Project participant ID. Repeat for each invitee.  [required]
+* `--video / --audio-only`: Include VP8 video.  [default: audio-only]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media get`
+
+Show the fixed roster in seat order, with the creator first.
+
+**Usage**:
+
+```console
+$ meshagent media get [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media join`
+
+Exchange SDP for an external peer. Apply the returned ICE servers and answer in that peer promptly.
+
+**Usage**:
+
+```console
+$ meshagent media join [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--offer FILENAME`: Raw SDP file from your WebRTC client. Use - for stdin.  [required]
+* `--answer PATH`: New private JSON file for the SDP answer, session ID and temporary TURN credentials. Use - for stdout.  [required]
+* `--help`: Show this message and exit.
+
+### `meshagent media state`
+
+Show presence, mute, camera and active speaker without joining as a media participant.
+
+**Usage**:
+
+```console
+$ meshagent media state [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `-w, --watch`: Follow changes over a WebSocket. JSON prints one snapshot per line.
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media mute`
+
+As creator, mute a participant for everyone until you allow unmuting.
+
+**Usage**:
+
+```console
+$ meshagent media mute [OPTIONS] CALL_ID PARTICIPANT
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `PARTICIPANT`: Opaque participant ID from the call roster  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+### `meshagent media allow-unmute`
+
+As creator, let a participant choose to unmute. Their microphone stays muted.
+
+**Usage**:
+
+```console
+$ meshagent media allow-unmute [OPTIONS] CALL_ID PARTICIPANT
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `PARTICIPANT`: Opaque participant ID from the call roster  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+### `meshagent media kick`
+
+As creator, remove a participant and prevent rejoining this call.
+
+**Usage**:
+
+```console
+$ meshagent media kick [OPTIONS] CALL_ID PARTICIPANT
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `PARTICIPANT`: Opaque participant ID from the call roster  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+### `meshagent media set-media`
+
+Control forwarding for your own live session. Your device controls capture separately.
+
+**Usage**:
+
+```console
+$ meshagent media set-media [OPTIONS] CALL_ID SESSION_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `SESSION_ID`: Your WebRTC session ID returned by media join  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--mute / --unmute`: Block or permit forwarding your microphone.
+* `--camera-on / --camera-off`: Permit or block forwarding your camera.
+* `--help`: Show this message and exit.
+
+### `meshagent media layers`
+
+Select incoming simulcast video quality for your live peer.
+
+**Usage**:
+
+```console
+$ meshagent media layers [OPTIONS] CALL_ID SESSION_ID LAYER...
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `SESSION_ID`: Your WebRTC session ID returned by media join  [required]
+* `LAYER...`: One of auto, low, medium, high or off per seat in roster order. Include your own seat.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+### `meshagent media leave`
+
+Disconnect your media session. You may rejoin the same seat.
+
+**Usage**:
+
+```console
+$ meshagent media leave [OPTIONS] CALL_ID SESSION_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `SESSION_ID`: Your WebRTC session ID returned by media join  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+### `meshagent media end`
+
+As creator, end the call for everyone.
+
+**Usage**:
+
+```console
+$ meshagent media end [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--help`: Show this message and exit.
+
+### `meshagent media usage`
+
+Report participant minutes, Machine viewer minutes and ICE bandwidth. Requires project usage permission.
+
+**Usage**:
+
+```console
+$ meshagent media usage [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--start TEXT`: Start time with timezone. Defaults to 24 hours before the end.
+* `--end TEXT`: End time with timezone. Defaults to now.
+* `-o, --output TEXT`: output format   [default: table]
 * `--help`: Show this message and exit.
 
 ## `meshagent iam`
