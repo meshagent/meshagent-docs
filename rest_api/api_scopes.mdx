@@ -15,6 +15,11 @@ Use these helpers when you want broad access, then override individual fields wh
 ## Scope fields
 Each top-level field is a grant for one Room API surface. An absent grant normally denies access to that surface. A published [room tool](#agents) can allow specific callers through a separate policy. Within a grant, `None` in an allowlist generally means unrestricted access. Tunnel access requires the `tunnels` grant.
 
+### `calls`
+Set `participant.api.calls` in a room role to choose who can join, moderate, transcribe or record meetings. Each field on `CallsGrant` is a boolean that defaults to `false`. The default room roles add [meeting permissions](../project_admin/iam_roles_and_permissions#calls) separately from the SDK presets. When replacing the defaults, include the desired flags in the custom role.
+
+The [media API](./project_calls#room-meetings) checks the signed-in account and its current room grants. A room participant token alone cannot open a meeting.
+
 ### `livekit`
 `LivekitGrant` contains an optional `breakout_rooms` list. When omitted, any breakout room may be joined. When provided, only the named breakout rooms can be joined.
 

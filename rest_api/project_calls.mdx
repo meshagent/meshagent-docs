@@ -7,7 +7,7 @@ Use a project call for two to eight people or services. Media flows through the 
 
 ## Invite participants
 
-Send requests to the project API base `/accounts/projects/{project_id}/media`. Each participant needs project membership and an account bearer credential. A project API key acts as its service account. OAuth access tokens need `media:call`. User tokens also need `project/{project_id}` or `project/*`. If you added the scope to an OAuth registration, authorize again to receive it. The router checks the authenticated account and current grants for the selected parent. Media uses a separate endpoint from LiveKit.
+Send requests to the project API base `/accounts/projects/{project_id}/media`. For these project invitations, each participant needs project membership and an account bearer credential. A project API key acts as its service account. OAuth access tokens need `media:call`. User tokens also need `project/{project_id}` or `project/*`. If you added the scope to an OAuth registration, authorize again to receive it. The router checks the authenticated account and current grants for the selected parent. Media uses a separate endpoint from LiveKit.
 
 1. Have each invitee call `GET /identity` and share their `participant_id` with the creator. The ID represents an account in this project. Two keys for the same service account share a seat.
 2. As the creator, send `POST /calls` with JSON `{"invitees":["<participant_id>"],"video":true}`. The response includes `call_id`, `video`, and `participants` in fixed seat order. The creator occupies seat zero.
@@ -17,7 +17,7 @@ A call without media peers expires after **45 seconds**, even if a dashboard is 
 
 ## Select a parent
 
-The base is `/accounts/projects/{project_id}/media`. Append one of the paths below before `/calls`, `/identity` or `/streams`. Use the same parent for every request about that call or stream. The service resolves names to stable IDs. A new resource with a reused name has its own history.
+The base is `/accounts/projects/{project_id}/media`. Append one of the paths below before `/calls`, `/identity` or `/streams`. Use the same parent for every request about that call or stream. Room, agent and Machine endpoints check access on the selected resource. A direct grant works even for an account outside the project membership list. The service resolves names to stable IDs. A new resource with a reused name has its own history.
 
 | Scope | Path after the base | Additional IAM checks |
 | --- | --- | --- |
@@ -45,18 +45,18 @@ Read `GET /identity` for your effective `room` flags. Studio exposes them with t
 
 | Minimum room role | Actions |
 | --- | --- |
-| Viewer | Discover and join meetings, request server transcription and read transcripts |
+| Guest or viewer | Discover and join meetings, request server transcription and read transcripts |
 | Operator | Create, moderate and end a meeting, request a recording and read recordings |
 | Developer | Delete meeting history and saved streams |
 | Admin | All of the above |
 
-Custom policies can grant each action separately. Grant `subscribe_media` explicitly to receive raw live packets and `recorder` or `transcriber` to publish client-produced data. These three flags default to off. Meeting creators follow their room permissions. Moderators can mute, allow unmuting or remove another participant, including the person who opened the meeting.
+Custom policies can grant each action separately in [`participant.api.calls`](../project_admin/iam_roles_and_permissions#calls). Each omitted flag is off. Grant `subscribe_media` explicitly to receive raw live packets and `recorder` or `transcriber` to publish client-produced data. These three flags default to off. Meeting creators follow their room permissions. Moderators can mute, allow unmuting or remove another participant, including the person who opened the meeting.
 
 Send `{"source":"server"}` to `POST /calls/{call_id}/transcripts` for speech recognition. The room’s `request_transcription` permission is sufficient. The service authorizes the recognizer for that meeting and charges the project. No personal LLM grant or provider credential is needed. Transcription receives live audio as people join and runs independently of recording.
 
 ### Agent sessions and thread review
 
-Create a private voice session with `thread_id` set to the path returned by the agent and `provider` set to `openai-live` or `openai-realtime`. The normal chat scope applies. A participant-isolated agent accepts the current participant’s own threads. Global threads are shared among users of the agent. Room meeting grants provide no access to an agent thread.
+Create a private voice session with `thread_id` set to the path returned by the agent and `provider` set to `openai-live` or `openai-realtime`. The normal chat scope applies. A participant-isolated agent accepts the current participant’s own threads. Global threads are shared among users of the agent. In participant isolation, keys for one service account share its thread namespace across key rotations. Older threads stored under the shared `api-key` name remain available to reviewers. They cannot be safely attributed to an individual service account. Room meeting grants provide no access to an agent thread.
 
 With `store: true`, provider captions are saved automatically in the conversation and in a transcript stream. Audio and video are stored only when the agent also has `record: true`. Both settings apply at session creation. With `store: false`, use the temporary thread path. The call leaves no persisted call history. Only use `record` with storage enabled.
 

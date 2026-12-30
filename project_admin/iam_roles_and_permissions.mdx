@@ -67,7 +67,8 @@ the site is rebound to another resource. The visitor ID is not itself a credenti
 | Resource type | Description |
 | --- | --- |
 | `project` | The top-level project boundary. Project roles can grant project-wide create, inventory, manage, billing, LLM proxy, and group-management access. |
-| `room` | A room and its room-scoped APIs. |
+| `room` | A room and its room-scoped APIs, including meetings. |
+| `machine` | An individual Machine with its own power, control and administration grants. |
 | `agent` | A managed agent resource. Managed agent resource policies use the generic IAM policy API. The agent run-as identity is configured separately. |
 | `group` | A group and its membership. |
 | `repository` | A project image repository. |
@@ -81,7 +82,7 @@ Project roles apply at the project level. The user who creates a project becomes
 
 Project role guards enforce the requested effective role for both users and service accounts. A valid service-account credential alone does not authorize project operations: the caller needs the applicable creator, inventory, manager, member, billing, or other role, directly or through inheritance. OAuth credentials must also satisfy the endpoint's scope requirement; native API keys do not carry OAuth scopes. Roles are checked on each request, including when the API-key identity is cached, so revoking a role removes the corresponding access.
 
-This includes API-key listing and revocation (`api_key_inventory` and `api_key_manager`), service-account creation and management, custom-domain creation, and project feed inventory. Service-account feed listings require `feed_inventory` even when `view` is omitted or set to `my`. Default service-account grants are unchanged, but operations outside those grants now require explicit delegation.
+This includes API-key listing and revocation (`api_key_inventory` and `api_key_manager`), service-account creation and management, custom-domain creation, and project feed inventory. Service-account feed listings require `feed_inventory` even when `view` is omitted or set to `my`. A service account needs explicit delegation for operations outside its default grants.
 
 Project IAM policy operations require the caller's effective project `admin` role. Managing project groups and their membership requires `group_manager`, which admins inherit. These checks apply to service-account API keys as well as users; service-account OAuth tokens also require the `admin` scope. Default service accounts have neither administrative role and cannot assign themselves project roles or add themselves to privileged groups. An authorized administrator must delegate these permissions. Treat `group_manager` as privileged access: it permits changing membership in groups that may carry project admin or API-key roles.
 
@@ -93,11 +94,16 @@ Policy operations on a `service_account` resource require the caller's effective
 | `member` | Project membership | Lets the subject act as a project member and be targeted by project-member access. |
 | `agent` | Project agent identity | Marks an agent as belonging to the project so it can be targeted by project-agent access. |
 | `service_account` | Project service account identity | Marks a service account as belonging to the project so it can be targeted by project service-account access. |
-| `admin` | Full project administration | Grants administrative project access and all project roles that are not core membership roles. |
+| `admin` | Full project administration | Grants administrative project roles, including Machine creation, inventory and management. Cross-scope conversation access requires an explicit thread role. |
 | `developer` | Operational project access | Grants developer access, including inventory/manage access for rooms, agents, repositories, feeds, service inventory, mailbox inventory, route inventory, scheduled task inventory, feed subscription inventory, LLM logger inventory, usage reporting, service account creation/inventory, and participant token creation. |
 | `room_creator` | Room creation | Create rooms. |
 | `room_inventory` | Room inventory | List and inspect room inventory across the project. |
 | `room_manager` | Room management | Manage rooms across the project. |
+| `machine_creator` | Machine creation | Create Machines. |
+| `machine_inventory` | Machine inventory | View every Machine in the project. |
+| `machine_manager` | Machine management | Manage settings, power, permissions and deletion across Machines. |
+| `thread_inventory` | Conversation inventory | List thread IDs, dates and call metadata across agent scopes in the project. |
+| `thread_reviewer` | Conversation review | Includes thread inventory and read-only access to stored conversations, attachments, transcripts and recordings. |
 | `room_pool_manager` | Room placement | Set, change, or clear `meshagent.room.pool` on rooms the subject can create or manage. |
 | `network_admin` | Network administration | Authorize moves into or out of pools marked as requiring network administration. Also requires `room_pool_manager`. |
 | `session_inventory` | Session inventory | Inspect project session inventory. |
@@ -216,6 +222,14 @@ The default room roles map to the following participant scopes. A project's `roo
 | `developer` | `ApiScope.agent_default(tunnels=True)` with admin config disabled. |
 | `admin` | `ApiScope.full()`. |
 
+Room roles also include [meeting permissions](#calls).
+
+### Agent conversation access
+
+A call with a managed agent follows its thread scope. With `store` enabled, provider captions are saved in the conversation. Enable `record` separately to keep audio and video.
+
+Grant `thread_inventory` or `thread_reviewer` on one agent to limit access to its archive. A project grant applies across all its agents. An inventory grant omits conversation titles and contents. Both roles are read-only and neither grants permission to run the agent, join a call or delete history. See [thread review](../rest_api/project_calls#agent-sessions-and-thread-review).
+
 ### Site roles and tool access
 
 Grant `site_guest`, `site_user`, or `site_owner` on the room that hosts a signed-in site. All three let the holder sign in to the site. None alone grants a room connection, file access, general tool use, or room administration. A site guest still needs to sign in.
@@ -247,6 +261,19 @@ As a project member, send the following body to `POST /accounts/projects/{projec
 ```
 
 The response's `allowed` field reports the result for that one relation. The API takes a single relation name and `allow` takes a list of names. Neither evaluates CEL or OpenFGA model expressions.
+
+## Machine Roles
+
+Project `developer` alone grants neither Machine management nor Machine inventory. Use the project `machine_inventory` role for read-only access to the list of Machines. Give each person the roles they need on individual Machines.
+
+| Role on one Machine | What it allows |
+| --- | --- |
+| `viewer` | Inspect the Machine. |
+| `user` | Inspect, start and stop the Machine. |
+| `controller` | Inspect and control a running Machine. Starting a stopped Machine also requires permission to start it. |
+| `admin` | Manage and control the Machine, and review or delete its saved desktop recordings. |
+
+Desktop recording defaults to off. A Machine admin or project `machine_manager` can change `record` for future sessions. Management alone grants no desktop control or playback. Treat management as privileged because it allows changes to Machine permissions.
 
 ## Group Roles
 
@@ -293,7 +320,8 @@ OAuth scopes are token scopes, not OpenFGA resource roles. MeshAgent accepts the
 | Project and room boundary | `project/*`, `room/*` |
 | Users | `users:create`, `users:read`, `users:update`, `users:delete` |
 | Projects | `projects:read`, `projects:update`, `projects:iam.read`, `projects:iam.write`, `projects:billing.read`, `projects:billing.write` |
-| WebRTC calls | `media:call` for project members. Joining an existing call also requires an invitation. |
+| WebRTC calls and archives | `media:call`. Project calls require membership and an invitation to join. Room meetings use room grants. Agent calls follow thread access. Machine calls require Machine control. |
+| Machines | `machines:create`, `machines:read`, `machines:update`, `machines:delete`, `machines:start`, `machines:stop`, `machines:control` |
 | Rooms | `rooms:create`, `rooms:read`, `rooms:connect`, `rooms:update`, `rooms:delete` |
 | Managed agents | `agents:create`, `agents:read`, `agents:update`, `agents:delete`, `agents:run`, `agents:sessions.read` |
 | Mailboxes | `mailboxes:create`, `mailboxes:read`, `mailboxes:update`, `mailboxes:delete` |
@@ -321,9 +349,13 @@ Effective permissions are the checks MeshAgent evaluates after combining direct 
 | `room.can_debug` | Rooms | Room `developer`, room `admin`, or project `room_manager` | Whether the subject can use room debugging surfaces. |
 | `room.can_manage` | Rooms | Room `admin` or project `room_manager` | Whether the subject can manage the room. |
 | `agent.can_use` | Managed agents | `viewer`, `operator`, `developer`, or `admin` on the agent | Whether the subject can use the agent. |
-| `agent.accessible` | Managed agents | `list` or `agent.can_use` | Whether the agent is visible or otherwise accessible to the subject. |
+| `agent.accessible` | Managed agents | `list`, `agent.can_use`, `agent.can_access_files` or `thread_inventory` | Whether the agent is visible or otherwise accessible to the subject. |
 | `agent.can_inventory` | Managed agents | Project `agent_inventory` | Whether the subject can inspect agent inventory. |
 | `agent.can_manage` | Managed agents | Agent `admin` or project `agent_manager` | Whether the subject can manage the agent. |
+| `machine.can_view` | Machines | Machine `viewer`, power or control access, or project `machine_inventory` | Inspect Machine details. |
+| `machine.can_start`, `machine.can_stop` | Machines | Machine `user` or `machine.can_manage` | Start or stop the Machine. |
+| `machine.can_control` | Machines | Machine `controller` or Machine `admin` | Connect to the desktop or terminal. |
+| `machine.can_manage` | Machines | Machine `admin` or project `machine_manager` | Manage settings and permissions or delete the Machine. |
 | `repository.can_use` | Repositories | `viewer`, `operator`, `developer`, or `admin` on the repository | Whether the subject can use the repository. |
 | `repository.accessible` | Repositories | `list` or `repository.can_use` | Whether the repository is visible or otherwise accessible to the subject. |
 | `repository.can_inventory` | Repositories | Project `repository_inventory` | Whether the subject can inspect repository inventory. |
@@ -340,6 +372,20 @@ Effective permissions are the checks MeshAgent evaluates after combining direct 
 Room API scopes are embedded in participant tokens. They are not project roles. They control what a connected participant can call inside a room.
 
 An absent grant normally denies the corresponding API surface. A [published room tool](#site-roles-and-tool-access) can admit a caller whose role lacks general tool access. Explicit credential restrictions still apply. Within a grant, `None` in an allowlist generally means unrestricted access and a boolean set to `false` disables that operation.
+
+### `calls`
+
+The [room meeting API](../rest_api/project_calls#room-meetings) checks the authenticated account's current room permissions. Custom room roles set these flags independently under `participant.api.calls`. An omitted flag grants no access.
+
+| Flags | Granted by default to | What they allow |
+| --- | --- | --- |
+| `discover`, `join` | Guest and above | Find and join meetings. |
+| `request_transcription`, `read_transcripts` | Guest and above | Start project-funded speech recognition and read the transcript. The caller needs no personal LLM permission. |
+| `create`, `moderate` | Operator and above | Create a meeting, mute or remove participants, allow them to unmute and end the meeting. |
+| `request_recording`, `read_recordings` | Operator and above | Start server recording and play saved recordings. |
+| `delete_history` | Developer and admin | Delete saved streams and meeting history. |
+| `subscribe_media` | No role | Receive live media packets. |
+| `recorder`, `transcriber` | No role | Publish a client-produced recording or transcript. |
 
 ### `livekit`
 
