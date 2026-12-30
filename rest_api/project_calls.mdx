@@ -7,7 +7,7 @@ Use a project call for two to eight people or services. Media flows through the 
 
 ## Invite participants
 
-Send requests to the project API base `/accounts/projects/{project_id}/media`. Each participant needs project membership and an account bearer credential. A project API key acts as its service account. OAuth access tokens need `media:call`. User tokens also need `project/{project_id}` or `project/*`. If you added the scope to an OAuth registration, authorize again to receive it. Room tokens and LiveKit grants do not grant access.
+Send requests to the project API base `/accounts/projects/{project_id}/media`. Each participant needs project membership and an account bearer credential. A project API key acts as its service account. OAuth access tokens need `media:call`. User tokens also need `project/{project_id}` or `project/*`. If you added the scope to an OAuth registration, authorize again to receive it. The router checks the authenticated account and current grants for the selected parent. Media uses a separate endpoint from LiveKit.
 
 1. Have each invitee call `GET /identity` and share their `participant_id` with the creator. The ID represents an account in this project. Two keys for the same service account share a seat.
 2. As the creator, send `POST /calls` with JSON `{"invitees":["<participant_id>"],"video":true}`. The response includes `call_id`, `video`, and `participants` in fixed seat order. The creator occupies seat zero.
@@ -22,12 +22,12 @@ The base is `/accounts/projects/{project_id}/media`. Append one of the paths bel
 | Scope | Path after the base | Additional IAM checks |
 | --- | --- | --- |
 | Project | Empty | Project member |
-| Room | `/rooms/{room}` | Use the enabled room |
-| Project agent | `/agents/{agent}` | Use the agent |
-| Room agent | `/rooms/{room}/agents/{agent}` | Use the enabled room and its agent |
-| Machine | `/machines/{machine_id}` | Control the Machine |
+| Room | `/rooms/{room}` | Effective `calls` participant grant |
+| Project agent | `/agents/{agent}` | Agent use and thread scope, or a read-only archive grant |
+| Room agent | `/rooms/{room}/agents/{agent}` | Room and agent use with the same scope as chat, or a read-only archive grant |
+| Machine | `/machines/{machine_id}` | Machine controller or admin. Only machine admins can review desktop recordings |
 
-Room and agent selectors accept a name or ID. Machines require an ID. A call under a Machine has separate media permissions from the desktop. Every parent exposes `calls` and `streams` in the SDKs.
+Room and agent selectors accept a name or ID. Machines require an ID. A machine invitation call has its own grants. A desktop recording follows the machine’s settings. Every parent exposes `calls` and `streams` in the SDKs.
 
 | SDK | Select a room agent |
 | --- | --- |
@@ -37,9 +37,50 @@ Room and agent selectors accept a name or ID. Machines require an ID. A call und
 
 Use `GET /calls` to list visible calls including invitations and ended calls. Use `GET /calls/{call_id}/history` for details. The live endpoint `GET /calls/{call_id}` only works while the call is active. For lists of calls or standalone streams follow `next_cursor` at `/pages/calls/{cursor}` or `/pages/streams/{cursor}` until it is zero. A page can be empty if the caller has no access to any items on it.
 
-### Delegate permission
+### Room meetings
 
-The creator controls call permissions. Send `POST /calls/{call_id}/grants` with `{"participant_id":"…","roles":["transcriber","subscribe_media"]}`. This replaces the target's roles for this call. Send an empty list to revoke them. The parent IAM checks still apply. A grant alone does not add a media seat.
+Create a meeting with `POST /calls` and `{"video":true}` under the room. Omit invitations and provider seats. Participants with `join` can join using the call ID. Up to eight people can be connected at once. The service reuses vacant seats while retaining speaker IDs for recordings and transcripts. A control-only connection uses no seat.
+
+Read `GET /identity` for your effective `room` flags. Studio exposes them with the other room participant grants. The defaults are cumulative.
+
+| Minimum room role | Actions |
+| --- | --- |
+| Viewer | Discover and join meetings, request server transcription and read transcripts |
+| Operator | Create, moderate and end a meeting, request a recording and read recordings |
+| Developer | Delete meeting history and saved streams |
+| Admin | All of the above |
+
+Custom policies can grant each action separately. Grant `subscribe_media` explicitly to receive raw live packets and `recorder` or `transcriber` to publish client-produced data. These three flags default to off. Meeting creators follow their room permissions. Moderators can mute, allow unmuting or remove another participant, including the person who opened the meeting.
+
+Send `{"source":"server"}` to `POST /calls/{call_id}/transcripts` for speech recognition. The room’s `request_transcription` permission is sufficient. The service authorizes the recognizer for that meeting and charges the project. No personal LLM grant or provider credential is needed. Transcription receives live audio as people join and runs independently of recording.
+
+### Agent sessions and thread review
+
+Create a private voice session with `thread_id` set to the path returned by the agent and `provider` set to `openai-live` or `openai-realtime`. The normal chat scope applies. A participant-isolated agent accepts the current participant’s own threads. Global threads are shared among users of the agent. Room meeting grants provide no access to an agent thread.
+
+With `store: true`, provider captions are saved automatically in the conversation and in a transcript stream. Audio and video are stored only when the agent also has `record: true`. Both settings apply at session creation. With `store: false`, use the temporary thread path. The call leaves no persisted call history. Only use `record` with storage enabled.
+
+| Explicit IAM role on the agent or project | Read access |
+| --- | --- |
+| `thread_inventory` | Thread IDs, timestamps and call metadata across scopes. Titles, messages, transcripts and recordings stay private |
+| `thread_reviewer` | Inventory plus conversation contents, attachments, transcripts and recordings across scopes |
+
+Neither role grants agent use, configuration access, live participation or deletion. In Studio choose **Agents → Open thread archive** and enter the agent name or ID, including its room if applicable. A reviewer can open a known agent without listing its configuration.
+
+Use `GET /threads` and `GET /pages/threads/{cursor}` on the agent media base until `next_cursor` is zero. Reviewers can send `{"thread_id":"…","cursor":0}` to `POST /threads/read`. Pass the first response’s `end` and the returned `next_cursor` as `cursor` until the cursor reaches `end`. The fixed end keeps new messages out of the review snapshot.
+
+```bash
+meshagent media thread-archive list --agent helper
+meshagent media thread-archive read "$THREAD_ID" --agent helper
+```
+
+### Machine desktops
+
+Machines have independent IAM grants. Project `machine_inventory` gives visibility across machines. Grant `controller` or `admin` on the machine for desktop access. Machine management alone does not authorize a desktop connection. Desktop recording defaults to off. Enabling `record` starts a recording for each new desktop session. The recording captures the display. Only a machine admin can read or delete it. A later setting change affects new sessions.
+
+### Delegate permission on an invitation call
+
+For project and machine invitation calls, the creator controls call permissions. Send `POST /calls/{call_id}/grants` with `{"participant_id":"…","roles":["transcriber","subscribe_media"]}`. This replaces the target's roles for this call. Send an empty list to revoke them. The parent IAM checks still apply. A grant alone does not add a media seat.
 
 | Call role | Access |
 | --- | --- |
@@ -102,7 +143,7 @@ Native clients can send an `Authorization: Bearer <token>` header. Browser clien
 
 Dashboard connections do not add participant minutes or change presence. Each identity can open up to four sockets per call. Reconnect with a fresh credential when needed and use the new snapshot to rebuild your UI.
 
-The first `snapshot` contains `self`, `participants`, `active_speaker`, `recording`, `transcribing`, and `revision`. A `participant` event carries the full changed seat, the current speaker ID or null, and the new revision. A slow reader can receive a replacement snapshot. Ignore older revisions and request `state` after a gap. The SDKs do this automatically.
+The first `snapshot` contains `self`, `participants`, `active_speaker`, `recording`, `transcribing`, `streaming`, `meeting`, `can_end` and `revision`. A control-only observer of a meeting may be absent from `participants`. Use `can_end` for the end button. A `participant` event carries the full changed seat, the current speaker ID or null, and the new revision. A slow reader can receive a replacement snapshot. Ignore older revisions and request `state` after a gap. The SDKs do this automatically.
 
 Send JSON text with a positive 32-bit `id`. Match responses by `id`. Reads return status 200, changes return 204, and successful `leave` and `end` close the connection without a reply.
 
@@ -119,7 +160,7 @@ Send JSON text with a positive 32-bit `id`. Match responses by `id`. Reads retur
 
 ## Attach WebRTC media
 
-Create one peer connection per participant with bundled Opus audio and optional VP8 video. Use a send/receive transceiver for each type and one extra receive-only transceiver of each type for every remote participant after the first. A stream named `seat-1` belongs to index 1 of the roster. For three simulcast layers, send distinct RIDs in increasing resolution order, for example `q`, `h`, and `f` from a 1280 × 720 source.
+Create one peer connection per participant with bundled Opus audio and optional VP8 video. Use a send/receive transceiver for each type and one extra receive-only transceiver of each type for every remote participant after the first. For a room meeting use `capacity` to size your offer even when the meeting has only one participant. A stream named `seat-1` belongs to index 1 of the roster. For three simulcast layers, send distinct RIDs in increasing resolution order, for example `q`, `h`, and `f` from a 1280 × 720 source.
 
 1. If you want in-band controls, create the reliable, ordered, negotiated `control` data channel with ID 0 before the offer. Attach `MediaCallControls` before applying the answer. A media-only peer can omit the channel.
 2. Send raw offer SDP as `application/sdp` to `POST /calls/{call_id}/sessions`. The result includes `session_id` and `answer`. If provided, install the `ice_servers` with their temporary TURN credentials before starting ICE gathering. Apply the local offer and then the remote answer. Keep the response private.
@@ -140,7 +181,7 @@ Use `DELETE /calls/{call_id}/sessions/{session_id}` to leave your seat, or `DELE
 
 ## Record and transcribe
 
-Choose capture explicitly and let participants know who will receive their media. A call has no saved audio or video by default. Use `recording` and `transcribing` in the control snapshot to show active capture. Those indicators cover registered producers. Your application must also disclose any local recording or external processing.
+Choose capture explicitly and let participants know who will receive their media. A call has no saved audio or video by default. Show `recording`, `transcribing` and `streaming` from the control snapshot. The last flag indicates a raw live media subscription. Those indicators cover registered producers. Your application must also disclose any local recording or external processing.
 
 The following TypeScript starts a transcript on an existing call, reads persisted entries, and closes the producer when the listener finishes. A subscription can reconnect from the last processed `next_cursor`.
 
@@ -179,9 +220,9 @@ Use `calls.record(callId, { source: "server" })` to start recording separately. 
 | `DELETE /streams/{stream_id}` | Owner removes the stream. Stop a server producer first |
 | `DELETE /calls/{call_id}/history` | Creator removes an ended call and its grants. Returns 409 while the call is active or has streams |
 
-The default source is `client`. Use a client producer to import existing material, including after the call ends. Only the producer that created the stream can append to it. The server derives `producer_id` and `source` from the authenticated producer and stream. It never accepts appends to server or provider streams. The call creator can close any producer.
+The default source is `client`. Use a client producer to import existing material, including after the call ends. Only the producer that created the stream can append to it. The server derives `producer_id` and `source` from the authenticated producer and stream. It never accepts appends to server or provider streams. An invitation call creator can close any producer. In meetings a moderator or the authorized producer can stop it. Automatic agent and desktop capture ends with the session.
 
-Server speech recognition uses a short-lived project voice credential. The SDK requests it with your LLM permissions. Use `provider` to save native captions from an AI participant instead. Provider captions depend on the events available for that model and your transcription permissions. A mixed input can have a null participant ID. On a group call, use server transcription for per-participant attribution.
+On an invitation call the SDK requests a short-lived project voice credential for server recognition. Room meetings use the room grant described above. Use `provider` to save native captions from an AI participant instead. Provider captions depend on the events available for that model and your transcription permissions. A mixed input can have a null participant ID. On a group call, use server transcription for per-participant attribution.
 
 ## Append, read and follow a stream
 
@@ -200,9 +241,12 @@ Use base64 for JSON `data` fields and binary values in MessagePack. A transcript
 
 Create a call with an optional last seat for `openai-realtime` or `openai-live`. The AI seat counts toward the eight-seat limit. Only the creator can connect it. In a private call, Studio and Chat can send GPT-Live requests for project work to the selected agent thread.
 
+Requesting your own provider credential requires project `llm_proxy_user` and, for OAuth callers, `llm:invoke`. This check applies to provider bridges and personal speech recognition credentials. It does not apply to room meeting transcription. An agent with a `run_as` service account uses a separate LLM delegation. To issue that delegation the caller needs `run_service_as` on the configured service account. Joining a call does not confer these permissions.
+
 ```ts
 const { calls } = client.project(projectId).agent("helper");
-const call = await calls.create([], { provider: "openai-live", video: true });
+// Use the path returned by the selected agent thread.
+const call = await calls.create([], { threadId, provider: "openai-live", video: true });
 // Join your own WebRTC peer using the returned roster.
 const agent = await calls.openAgent(call.call_id);
 try {
@@ -217,14 +261,22 @@ try {
 
 Use H.264 for GPT-Live video. The bridge sends the creator's enabled camera and the call audio to GPT-Live. Realtime receives audio. Open the optional `/calls/{call_id}/agent` WebSocket before connecting a GPT-Live peer to receive delegation events. Return a result for an outstanding delegation using `agent.respond(delegationId, content, "thinking")`. Keep any project data you send appropriate for everyone on the call.
 
+### Use the managed agent's Realtime configuration
+
+1. Add a supported OpenAI Realtime model such as `gpt-realtime-2.1` to the agent's `allowed_models`, with `output_modalities` set to `["audio"]`. You can include text models in the same list. The provider remains `openai` and the backend remains `llm`.
+2. In a new conversation, select a model whose discovery response advertises automatic turn detection and the `webrtc` protocol. Start an empty thread with no content, `realtime_protocol: "webrtc"`, audio output, the selected model and an optional advertised voice. Supply the same fresh, model-scoped LLM authorization as for a text turn when delegation is required.
+3. Join an `openai-realtime` call as its creator. Pass the short-lived bearer value from the thread's `realtime_connection` as the bridge `credential`. The agent's instructions and voice are bound to the credential. Use the project that owns the agent. Do not retry with a broader account credential if the agent declines the request.
+
+Managed Realtime does not run text tools or text guardrails. The worker does not offer it on agents with guardrails. Use private GPT-Live delegation to run work through the text agent. A model-only grant can produce assistant captions without authorizing input transcription. For both sides of a Realtime conversation, include input transcription in the permitted models.
+
 Direct HTTP clients can request `POST /llm/realtime/credentials` with account authorization, a `Meshagent-Project-Id` header and a JSON `protocol` and `model`. Use `live` for GPT-Live, `webrtc` for Realtime and `transcription` for server speech recognition. Pass the returned `value` as `credential` to `POST /calls/{call_id}/bridge` or the server transcription request before expiry. Never put a credential in a URL or log it.
 
 ```bash
 meshagent media list --room demo --agent helper -o json
-meshagent media grant "$CALL_ID" "$WORKER_ID" --role transcriber --role subscribe_media --room demo --agent helper
-meshagent media transcribe "$CALL_ID" --source server --room demo --agent helper -o json
-meshagent media stream watch "$STREAM_ID" --room demo --agent helper
-meshagent media stream close "$STREAM_ID" --room demo --agent helper
+meshagent media create --room demo --video -o json
+meshagent media transcribe "$CALL_ID" --source server --room demo -o json
+meshagent media stream watch "$STREAM_ID" --room demo
+meshagent media stream close "$STREAM_ID" --room demo
 ```
 
 ## Report usage

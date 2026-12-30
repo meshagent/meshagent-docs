@@ -1082,9 +1082,10 @@ $ meshagent media [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `stream`: Manage data, recording and transcript streams
+* `thread-archive`: Review managed agent threads across...
 * `identity`: Print your project participant ID to share...
-* `create`: Create a call with up to eight seats.
-* `get`: Show the fixed roster in seat order, with...
+* `create`: Create a room meeting, a private agent...
+* `get`: Show the current roster in seat order.
 * `join`: Exchange SDP for an external peer.
 * `state`: Show presence, mute, camera and active...
 * `mute`: As creator or moderator, mute a...
@@ -1093,7 +1094,7 @@ $ meshagent media [OPTIONS] COMMAND [ARGS]...
 * `set-media`: Control forwarding for your own live session.
 * `layers`: Select incoming simulcast video quality...
 * `leave`: Disconnect your media session.
-* `end`: As creator, end the call for everyone.
+* `end`: As an authorized moderator or private call...
 * `list`: List accessible calls, including ended...
 * `delete-history`: Remove an ended call from history after...
 * `history`: Show a saved call, its roster, grants and...
@@ -1340,6 +1341,66 @@ $ meshagent media stream delete [OPTIONS] STREAM_ID
 * `--yes`: Confirm permanent removal.
 * `--help`: Show this message and exit.
 
+### `meshagent media thread-archive`
+
+Review managed agent threads across participant scopes
+
+**Usage**:
+
+```console
+$ meshagent media thread-archive [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `list`: List a page of thread metadata as a thread...
+* `read`: Read a page of private thread content and...
+
+#### `meshagent media thread-archive list`
+
+List a page of thread metadata as a thread inventory reader or reviewer.
+
+**Usage**:
+
+```console
+$ meshagent media thread-archive list [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: [required]
+* `--room TEXT`: Parent room name or ID.
+* `--cursor INTEGER RANGE`: Resume from a previous next_cursor.  [default: 0; x&gt;=0]
+* `--help`: Show this message and exit.
+
+#### `meshagent media thread-archive read`
+
+Read a page of private thread content and base64 attachments as a thread reviewer.
+
+**Usage**:
+
+```console
+$ meshagent media thread-archive read [OPTIONS] THREAD_ID
+```
+
+**Arguments**:
+
+* `THREAD_ID`: Thread path from the inventory  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--agent TEXT`: [required]
+* `--room TEXT`: Parent room name or ID.
+* `--cursor INTEGER RANGE`: Resume from a previous next_cursor.  [default: 0; x&gt;=0]
+* `--end INTEGER RANGE`: Snapshot boundary returned by the first page.  [x&gt;=0]
+* `--help`: Show this message and exit.
+
 ### `meshagent media identity`
 
 Print your project participant ID to share with the call creator.
@@ -1361,7 +1422,7 @@ $ meshagent media identity [OPTIONS]
 
 ### `meshagent media create`
 
-Create a call with up to eight seats. Empty calls expire in 45 seconds. Use bridge to connect a provider.
+Create a room meeting, a private agent voice session on an existing thread, or an invitation call. Use bridge to connect a provider.
 
 **Usage**:
 
@@ -1375,6 +1436,7 @@ $ meshagent media create [OPTIONS]
 * `--room TEXT`: Parent room name or ID.
 * `--agent TEXT`: Parent agent name or ID, optionally under --room.
 * `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--thread-id TEXT`: Existing thread path for a managed agent voice session.
 * `--invite TEXT`: Project participant ID. Repeat for each invitee.
 * `--provider TEXT`: Add an openai-realtime or openai-live voice seat.
 * `--video / --audio-only`: Enable video. GPT-Live receives the creator’s H.264 camera.  [default: audio-only]
@@ -1383,7 +1445,7 @@ $ meshagent media create [OPTIONS]
 
 ### `meshagent media get`
 
-Show the fixed roster in seat order, with the creator first.
+Show the current roster in seat order.
 
 **Usage**:
 
@@ -1595,7 +1657,7 @@ $ meshagent media leave [OPTIONS] CALL_ID SESSION_ID
 
 ### `meshagent media end`
 
-As creator, end the call for everyone.
+As an authorized moderator or private call creator, end the call for everyone.
 
 **Usage**:
 
