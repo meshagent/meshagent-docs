@@ -24,7 +24,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `project`: Manage or activate your meshagent projects
 * `service-account`: Manage service accounts for your project
 * `secret`: Manage user and service account secrets
-* `media`: Manage project calls and WebRTC usage
+* `media`: Manage project calls, media streams and...
 * `iam`: Manage IAM policies for project resources
 * `sysadmin`: Platform administration; requires sysadmin...
 * `user`: List project users and manage user profiles
@@ -1065,7 +1065,7 @@ $ meshagent secret remove-pull-secret [OPTIONS] SECRET_ID
 
 ## `meshagent media`
 
-Manage project calls and WebRTC usage
+Manage project calls, media streams and WebRTC usage
 
 **Usage**:
 
@@ -1081,19 +1081,264 @@ $ meshagent media [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
+* `stream`: Manage data, recording and transcript streams
 * `identity`: Print your project participant ID to share...
-* `create`: Create a call with one to seven invitees.
+* `create`: Create a call with up to eight seats.
 * `get`: Show the fixed roster in seat order, with...
 * `join`: Exchange SDP for an external peer.
 * `state`: Show presence, mute, camera and active...
-* `mute`: As creator, mute a participant for...
-* `allow-unmute`: As creator, let a participant choose to...
-* `kick`: As creator, remove a participant and...
+* `mute`: As creator or moderator, mute a...
+* `allow-unmute`: As creator or moderator, let a participant...
+* `kick`: As creator or moderator, remove a...
 * `set-media`: Control forwarding for your own live session.
 * `layers`: Select incoming simulcast video quality...
 * `leave`: Disconnect your media session.
 * `end`: As creator, end the call for everyone.
+* `list`: List accessible calls, including ended...
+* `delete-history`: Remove an ended call from history after...
+* `history`: Show a saved call, its roster, grants and...
+* `grant`: Set moderator, recorder, transcriber,...
+* `record`: Start recording with participant consent.
+* `transcribe`: Start per-speaker recognition, save...
+* `recordings`: List the recording streams attached to a...
+* `transcripts`: List the transcript streams attached to a...
+* `bridge`: Connect the reserved OpenAI Realtime or...
+* `live`: Follow the low-latency MessagePack feed as...
+* `agent-events`: Stream voice provider events as JSON lines...
 * `usage`: Report participant minutes, Machine viewer...
+
+### `meshagent media stream`
+
+Manage data, recording and transcript streams
+
+**Usage**:
+
+```console
+$ meshagent media stream [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `create`: Create an append-only data stream under...
+* `list`: List accessible data, recording and...
+* `get`: Show the stream source, status and retention.
+* `grant`: Set reader, writer or subscriber on a data...
+* `append`: Append client records at an exact position.
+* `read`: Read a JSON page of entries.
+* `watch`: Replay and follow stream pages as JSON...
+* `close`: Stop a producer and close the stream.
+* `delete`: Delete a stream, including its saved entries.
+
+#### `meshagent media stream create`
+
+Create an append-only data stream under the selected parent.
+
+**Usage**:
+
+```console
+$ meshagent media stream create [OPTIONS] NAME
+```
+
+**Arguments**:
+
+* `NAME`: Data stream name.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--retention-seconds INTEGER RANGE`: Expire entries after this many seconds.  [60&lt;=x&lt;=31536000]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream list`
+
+List accessible data, recording and transcript streams.
+
+**Usage**:
+
+```console
+$ meshagent media stream list [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--cursor INTEGER RANGE`: Resume from a previous next_cursor.  [default: 0; x&gt;=0]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream get`
+
+Show the stream source, status and retention.
+
+**Usage**:
+
+```console
+$ meshagent media stream get [OPTIONS] STREAM_ID
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream grant`
+
+Set reader, writer or subscriber on a data stream. Media streams inherit their call grants.
+
+**Usage**:
+
+```console
+$ meshagent media stream grant [OPTIONS] STREAM_ID PARTICIPANT
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+* `PARTICIPANT`: Project participant ID from media identity or a call roster  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--role TEXT`: Replace all roles for the participant. Repeat to grant multiple roles.
+* `--revoke`: Remove all roles for this participant.
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream append`
+
+Append client records at an exact position. Encode binary data with standard base64.
+
+**Usage**:
+
+```console
+$ meshagent media stream append [OPTIONS] STREAM_ID
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--expected INTEGER RANGE`: Expected next cursor, starting at zero.  [x&gt;=0; required]
+* `--input FILENAME`: JSON array of tagged records, or - for stdin.  [required]
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream read`
+
+Read a JSON page of entries. Resume at next_cursor.
+
+**Usage**:
+
+```console
+$ meshagent media stream read [OPTIONS] STREAM_ID
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--cursor INTEGER RANGE`: Resume from a previous next_cursor.  [default: 0; x&gt;=0]
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream watch`
+
+Replay and follow stream pages as JSON lines until closed.
+
+**Usage**:
+
+```console
+$ meshagent media stream watch [OPTIONS] STREAM_ID
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--cursor INTEGER RANGE`: Resume from a previous next_cursor.  [default: 0; x&gt;=0]
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream close`
+
+Stop a producer and close the stream. Saved entries remain available.
+
+**Usage**:
+
+```console
+$ meshagent media stream close [OPTIONS] STREAM_ID
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--help`: Show this message and exit.
+
+#### `meshagent media stream delete`
+
+Delete a stream, including its saved entries. Close any active server producer first.
+
+**Usage**:
+
+```console
+$ meshagent media stream delete [OPTIONS] STREAM_ID
+```
+
+**Arguments**:
+
+* `STREAM_ID`: Stream ID  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--yes`: Confirm permanent removal.
+* `--help`: Show this message and exit.
 
 ### `meshagent media identity`
 
@@ -1108,12 +1353,15 @@ $ meshagent media identity [OPTIONS]
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `-o, --output TEXT`: output format   [default: table]
 * `--help`: Show this message and exit.
 
 ### `meshagent media create`
 
-Create a call with one to seven invitees. Share its ID before the empty call expires in 45 seconds.
+Create a call with up to eight seats. Empty calls expire in 45 seconds. Use bridge to connect a provider.
 
 **Usage**:
 
@@ -1124,8 +1372,12 @@ $ meshagent media create [OPTIONS]
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
-* `--invite TEXT`: Project participant ID. Repeat for each invitee.  [required]
-* `--video / --audio-only`: Include VP8 video.  [default: audio-only]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--invite TEXT`: Project participant ID. Repeat for each invitee.
+* `--provider TEXT`: Add an openai-realtime or openai-live voice seat.
+* `--video / --audio-only`: Enable video. GPT-Live receives the creator’s H.264 camera.  [default: audio-only]
 * `-o, --output TEXT`: output format   [default: table]
 * `--help`: Show this message and exit.
 
@@ -1146,6 +1398,9 @@ $ meshagent media get [OPTIONS] CALL_ID
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `-o, --output TEXT`: output format   [default: table]
 * `--help`: Show this message and exit.
 
@@ -1166,6 +1421,9 @@ $ meshagent media join [OPTIONS] CALL_ID
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--offer FILENAME`: Raw SDP file from your WebRTC client. Use - for stdin.  [required]
 * `--answer PATH`: New private JSON file for the SDP answer, session ID and temporary TURN credentials. Use - for stdout.  [required]
 * `--help`: Show this message and exit.
@@ -1187,13 +1445,16 @@ $ meshagent media state [OPTIONS] CALL_ID
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `-w, --watch`: Follow changes over a WebSocket. JSON prints one snapshot per line.
 * `-o, --output TEXT`: output format   [default: table]
 * `--help`: Show this message and exit.
 
 ### `meshagent media mute`
 
-As creator, mute a participant for everyone until you allow unmuting.
+As creator or moderator, mute a participant for everyone until you allow unmuting.
 
 **Usage**:
 
@@ -1204,16 +1465,19 @@ $ meshagent media mute [OPTIONS] CALL_ID PARTICIPANT
 **Arguments**:
 
 * `CALL_ID`: Call ID returned by media create  [required]
-* `PARTICIPANT`: Opaque participant ID from the call roster  [required]
+* `PARTICIPANT`: Project participant ID from media identity or a call roster  [required]
 
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--help`: Show this message and exit.
 
 ### `meshagent media allow-unmute`
 
-As creator, let a participant choose to unmute. Their microphone stays muted.
+As creator or moderator, let a participant choose to unmute. Their microphone stays muted.
 
 **Usage**:
 
@@ -1224,16 +1488,19 @@ $ meshagent media allow-unmute [OPTIONS] CALL_ID PARTICIPANT
 **Arguments**:
 
 * `CALL_ID`: Call ID returned by media create  [required]
-* `PARTICIPANT`: Opaque participant ID from the call roster  [required]
+* `PARTICIPANT`: Project participant ID from media identity or a call roster  [required]
 
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--help`: Show this message and exit.
 
 ### `meshagent media kick`
 
-As creator, remove a participant and prevent rejoining this call.
+As creator or moderator, remove a participant and prevent rejoining this call.
 
 **Usage**:
 
@@ -1244,11 +1511,14 @@ $ meshagent media kick [OPTIONS] CALL_ID PARTICIPANT
 **Arguments**:
 
 * `CALL_ID`: Call ID returned by media create  [required]
-* `PARTICIPANT`: Opaque participant ID from the call roster  [required]
+* `PARTICIPANT`: Project participant ID from media identity or a call roster  [required]
 
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--help`: Show this message and exit.
 
 ### `meshagent media set-media`
@@ -1269,6 +1539,9 @@ $ meshagent media set-media [OPTIONS] CALL_ID SESSION_ID
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--mute / --unmute`: Block or permit forwarding your microphone.
 * `--camera-on / --camera-off`: Permit or block forwarding your camera.
 * `--help`: Show this message and exit.
@@ -1292,6 +1565,9 @@ $ meshagent media layers [OPTIONS] CALL_ID SESSION_ID LAYER...
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--help`: Show this message and exit.
 
 ### `meshagent media leave`
@@ -1312,6 +1588,9 @@ $ meshagent media leave [OPTIONS] CALL_ID SESSION_ID
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
 * `--help`: Show this message and exit.
 
 ### `meshagent media end`
@@ -1331,6 +1610,269 @@ $ meshagent media end [OPTIONS] CALL_ID
 **Options**:
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--help`: Show this message and exit.
+
+### `meshagent media list`
+
+List accessible calls, including ended calls, newest first.
+
+**Usage**:
+
+```console
+$ meshagent media list [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--cursor INTEGER RANGE`: Resume from a previous next_cursor.  [default: 0; x&gt;=0]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media delete-history`
+
+Remove an ended call from history after deleting its streams.
+
+**Usage**:
+
+```console
+$ meshagent media delete-history [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--yes`: Confirm permanent removal.
+* `--help`: Show this message and exit.
+
+### `meshagent media history`
+
+Show a saved call, its roster, grants and stream IDs.
+
+**Usage**:
+
+```console
+$ meshagent media history [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media grant`
+
+Set moderator, recorder, transcriber, read_recordings, read_transcripts or subscribe_media. Server producers also need subscribe_media.
+
+**Usage**:
+
+```console
+$ meshagent media grant [OPTIONS] CALL_ID PARTICIPANT
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+* `PARTICIPANT`: Project participant ID from media identity or a call roster  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--role TEXT`: Replace all roles for the participant. Repeat to grant multiple roles.
+* `--revoke`: Remove all roles for this participant.
+* `--help`: Show this message and exit.
+
+### `meshagent media record`
+
+Start recording with participant consent. Stop with media stream close.
+
+**Usage**:
+
+```console
+$ meshagent media record [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--source TEXT`: server captures media, client creates an upload stream.  [default: server]
+* `--name TEXT`
+* `--retention-seconds INTEGER RANGE`: Expire entries after this many seconds.  [60&lt;=x&lt;=31536000]
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media transcribe`
+
+Start per-speaker recognition, save provider captions or accept client-supplied segments. Stop with media stream close.
+
+**Usage**:
+
+```console
+$ meshagent media transcribe [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--source TEXT`: server, provider or client.  [default: server]
+* `--name TEXT`
+* `--language TEXT`
+* `--retention-seconds INTEGER RANGE`: Expire entries after this many seconds.  [60&lt;=x&lt;=31536000]
+* `--credential-stdin`: Read a short-lived MeshAgent credential from stdin instead of requesting one.
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media recordings`
+
+List the recording streams attached to a call.
+
+**Usage**:
+
+```console
+$ meshagent media recordings [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media transcripts`
+
+List the transcript streams attached to a call.
+
+**Usage**:
+
+```console
+$ meshagent media transcripts [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `-o, --output TEXT`: output format   [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent media bridge`
+
+Connect the reserved OpenAI Realtime or GPT-Live seat. Uses the project LLM capability by default.
+
+**Usage**:
+
+```console
+$ meshagent media bridge [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--model TEXT`
+* `--credential-stdin`: Read a short-lived MeshAgent credential from stdin instead of requesting one.
+* `--help`: Show this message and exit.
+
+### `meshagent media live`
+
+Follow the low-latency MessagePack feed as JSON lines with base64 payloads.
+
+**Usage**:
+
+```console
+$ meshagent media live [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--help`: Show this message and exit.
+
+### `meshagent media agent-events`
+
+Stream voice provider events as JSON lines on the owner&#x27;s connection.
+
+**Usage**:
+
+```console
+$ meshagent media agent-events [OPTIONS] CALL_ID
+```
+
+**Arguments**:
+
+* `CALL_ID`: Call ID returned by media create  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name or ID.
+* `--agent TEXT`: Parent agent name or ID, optionally under --room.
+* `--machine UUID`: Parent machine ID. Excludes --room and --agent.
+* `--respond`: Read one line of commentary from stdin per GPT-Live delegation.
 * `--help`: Show this message and exit.
 
 ### `meshagent media usage`

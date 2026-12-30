@@ -3,7 +3,7 @@ title: Project calls
 description: Set up WebRTC audio and video, watch participant state, and moderate a call from a browser, backend, or CLI.
 ---
 
-Use a project call for two to eight people or services. Media flows through the WebRTC worker. A dashboard or bot can use a WebSocket alone to follow the call and, when acting as the creator, moderate it. A media peer can use its own WebRTC data channel for the same controls. Either connection can work independently.
+Use a project call for two to eight people or services. Media flows through the WebRTC worker. A dashboard or bot can use a WebSocket alone to follow the call and, when granted moderator access, moderate it. A media peer can use its own WebRTC data channel for the same controls. Either connection can work independently.
 
 ## Invite participants
 
@@ -14,6 +14,41 @@ Send requests to the project API base `/accounts/projects/{project_id}/media`. E
 3. Send the call ID to the invitees through your application. Each can retrieve the roster with `GET /calls/{call_id}`. A removed participant loses access to this call.
 
 A call without media peers expires after **45 seconds**, even if a dashboard is watching. A new media peer has 20 seconds to connect. A connected peer keeps its seat through silence and mute without an HTTP lease renewal. Access is rechecked while connected. Joining twice returns 409. An inaccessible or ended call returns 404.
+
+## Select a parent
+
+The base is `/accounts/projects/{project_id}/media`. Append one of the paths below before `/calls`, `/identity` or `/streams`. Use the same parent for every request about that call or stream. The service resolves names to stable IDs. A new resource with a reused name has its own history.
+
+| Scope | Path after the base | Additional IAM checks |
+| --- | --- | --- |
+| Project | Empty | Project member |
+| Room | `/rooms/{room}` | Use the enabled room |
+| Project agent | `/agents/{agent}` | Use the agent |
+| Room agent | `/rooms/{room}/agents/{agent}` | Use the enabled room and its agent |
+| Machine | `/machines/{machine_id}` | Control the Machine |
+
+Room and agent selectors accept a name or ID. Machines require an ID. A call under a Machine has separate media permissions from the desktop. Every parent exposes `calls` and `streams` in the SDKs.
+
+| SDK | Select a room agent |
+| --- | --- |
+| TypeScript, Python, Dart | `client.project(projectId).room("demo").agent("helper")` |
+| .NET | `client.Project(projectId).Room("demo").Agent("helper")` |
+| Rust | `client.project(project_id)?.room("demo")?.agent("helper")?` |
+
+Use `GET /calls` to list visible calls including invitations and ended calls. Use `GET /calls/{call_id}/history` for details. The live endpoint `GET /calls/{call_id}` only works while the call is active. For lists of calls or standalone streams follow `next_cursor` at `/pages/calls/{cursor}` or `/pages/streams/{cursor}` until it is zero. A page can be empty if the caller has no access to any items on it.
+
+### Delegate permission
+
+The creator controls call permissions. Send `POST /calls/{call_id}/grants` with `{"participant_id":"…","roles":["transcriber","subscribe_media"]}`. This replaces the target's roles for this call. Send an empty list to revoke them. The parent IAM checks still apply. A grant alone does not add a media seat.
+
+| Call role | Access |
+| --- | --- |
+| `moderator` | An invited participant can mute, allow unmuting and remove other participants. Moderators cannot target the creator. Only the creator can end the call or assign roles. |
+| `recorder` or `transcriber` | Create a recording or transcript and produce client entries of that kind |
+| `subscribe_media` | Receive live packets. Required alongside the corresponding producer role for server capture or provider captions |
+| `read_recordings` or `read_transcripts` | Replay or follow that kind of stream |
+
+A service account can transcribe without joining. Grant it `subscribe_media` and `transcriber`. To let a UI follow only the resulting text, grant it `read_transcripts`. Kicking someone revokes their call grants. The creator always has access to the call and its streams.
 
 ## Watch and moderate from the CLI
 
@@ -60,23 +95,23 @@ async with client.open_media_call_controls(project_id, call_id) as controls:
 
 Connect over WSS to one of these paths under the project media base.
 
-- `/calls/{call_id}/control` observes the call. The creator can moderate without a media session. `leave` closes the observer. `media` and `layers` return 409.
+- `/calls/{call_id}/control` observes the call. The creator and appointed moderators can moderate without a media session. `leave` closes the observer. `media` and `layers` return 409.
 - `/calls/{call_id}/sessions/{session_id}/control` also operates your own live peer. `leave` disconnects that peer. If you rejoin, open a new socket for the new session.
 
 Native clients can send an `Authorization: Bearer <token>` header. Browser clients offer subprotocols `meshagent.media.v1` and `meshagent-token.<token>`. The server selects only `meshagent.media.v1`. Keep credentials out of URLs and logs. Use an individual access token in browsers and keep service account keys on your backend.
 
 Dashboard connections do not add participant minutes or change presence. Each identity can open up to four sockets per call. Reconnect with a fresh credential when needed and use the new snapshot to rebuild your UI.
 
-The first `snapshot` contains `self`, `participants`, `active_speaker`, and `revision`. A `participant` event carries the full changed seat, the current speaker ID or null, and the new revision. A slow reader can receive a replacement snapshot. Ignore older revisions and request `state` after a gap. The SDKs do this automatically.
+The first `snapshot` contains `self`, `participants`, `active_speaker`, `recording`, `transcribing`, and `revision`. A `participant` event carries the full changed seat, the current speaker ID or null, and the new revision. A slow reader can receive a replacement snapshot. Ignore older revisions and request `state` after a gap. The SDKs do this automatically.
 
 Send JSON text with a positive 32-bit `id`. Match responses by `id`. Reads return status 200, changes return 204, and successful `leave` and `end` close the connection without a reply.
 
 | Command | Who can send it |
 | --- | --- |
 | `{"id":1,"op":"identity"}`, `{"id":2,"op":"get"}`, `{"id":3,"op":"state"}` | Anyone on the roster |
-| `{"id":4,"op":"mute","participant_id":"…"}` | Creator targeting another participant |
-| `{"id":5,"op":"allow_unmute","participant_id":"…"}` | Creator |
-| `{"id":6,"op":"kick","participant_id":"…"}` | Creator |
+| `{"id":4,"op":"mute","participant_id":"…"}` | Creator or moderator targeting another participant |
+| `{"id":5,"op":"allow_unmute","participant_id":"…"}` | Creator or moderator |
+| `{"id":6,"op":"kick","participant_id":"…"}` | Creator or moderator |
 | `{"id":7,"op":"media","muted":true,"camera_on":false}` | Own session. Use only `muted` on an audio call |
 | `{"id":8,"op":"layers","layers":["off","high"]}` | Own video session |
 | `{"id":9,"op":"leave"}` | Any connected client |
@@ -103,8 +138,97 @@ Layer preferences are in roster order, including the ignored self slot. Use `aut
 
 Use `DELETE /calls/{call_id}/sessions/{session_id}` to leave your seat, or `DELETE /calls/{call_id}` as creator to end the call. Stop local capture tracks when leaving. Machine desktops have separate permissions and controls.
 
+## Record and transcribe
+
+Choose capture explicitly and let participants know who will receive their media. A call has no saved audio or video by default. Use `recording` and `transcribing` in the control snapshot to show active capture. Those indicators cover registered producers. Your application must also disclose any local recording or external processing.
+
+The following TypeScript starts a transcript on an existing call, reads persisted entries, and closes the producer when the listener finishes. A subscription can reconnect from the last processed `next_cursor`.
+
+```ts
+const { calls, streams } = client.project(projectId).room("demo").agent("helper");
+const transcript = await calls.transcribe(callId, {
+  source: "server",
+  language: "en",
+  retentionSeconds: 86400,
+});
+let cursor = 0;
+try {
+  const pages = await streams.watch(transcript.stream_id, cursor, signal);
+  for await (const page of pages) {
+    for (const entry of page.items) {
+      if (entry.record.type === "transcript") {
+        renderSegment(entry.record);
+      }
+    }
+    cursor = page.next_cursor;
+  }
+} finally {
+  await streams.close(transcript.stream_id);
+}
+```
+
+Use `calls.record(callId, { source: "server" })` to start recording separately. Transcription can start and stop independently, including on calls with no recorder.
+
+| Request | Result |
+| --- | --- |
+| `POST /calls/{call_id}/recordings` | Create a recording stream with `source` set to `server` or `client` |
+| `POST /calls/{call_id}/transcripts` | Create a transcript stream with `source` set to `server`, `provider` or `client` |
+| `GET /calls/{call_id}/recordings` or `GET /calls/{call_id}/transcripts` | List accessible streams of that kind |
+| `GET /calls/{call_id}/live` over WSS | Follow live media with no replay. Each binary message contains one MessagePack `media` record |
+| `POST /streams/{stream_id}/close` | Stop the producer. The stream remains readable |
+| `DELETE /streams/{stream_id}` | Owner removes the stream. Stop a server producer first |
+| `DELETE /calls/{call_id}/history` | Creator removes an ended call and its grants. Returns 409 while the call is active or has streams |
+
+The default source is `client`. Use a client producer to import existing material, including after the call ends. Only the producer that created the stream can append to it. The server derives `producer_id` and `source` from the authenticated producer and stream. It never accepts appends to server or provider streams. The call creator can close any producer.
+
+Server speech recognition uses a short-lived project voice credential. The SDK requests it with your LLM permissions. Use `provider` to save native captions from an AI participant instead. Provider captions depend on the events available for that model and your transcription permissions. A mixed input can have a null participant ID. On a group call, use server transcription for per-participant attribution.
+
+## Append, read and follow a stream
+
+Standalone streams use `POST /streams` with `{"name":"notes"}`. Use `GET /streams` to list them and `GET /streams/{stream_id}` for metadata. The owner can replace another principal's standalone roles with `POST /streams/{stream_id}/grants` and a `participant_id` and `roles` array. Use `writer` for append, `reader` for HTTP replay and `subscriber` for a WebSocket including replay from a cursor. Call streams always use call roles.
+
+All stream types accept an optional `retention_seconds` from 60 through 31536000 on creation. Omitting it keeps entries until deletion. Retention applies to entries. The call index and stream metadata can remain after entries expire.
+
+1. Send `POST /streams/{stream_id}/append` with `{"expected":0,"records":[{"type":"data","data":"SGVsbG8="}]}`. Use the returned `next_cursor` as the next expected position. Batch up to 128 records within a 64 KiB request.
+2. Retry a lost acknowledgement with the same position and identical entries. On 409, read the current tail before deciding what to retry.
+3. Use `GET /streams/{stream_id}/read/{cursor}` or open `/streams/{stream_id}/watch/{cursor}` over WSS. Start at zero. Each JSON page has `items` and `next_cursor`. Each item has `version`, `source`, `producer_id` and `record`. The watch socket delivers historical pages and waits for new entries until the closed stream is drained.
+4. Advance only after processing a page. A first position higher than requested can indicate expired entries. Inspect `interrupted` on the stream and surface `gap` records to the reader.
+
+Use base64 for JSON `data` fields and binary values in MessagePack. A transcript record contains `type: "transcript"`, `participant_id`, `segment_id`, `start_ms`, `end_ms` and `text`. Apply `revision`, `final` and `interrupted` when combining updates to a segment. A media record includes `participant_id`, `codec`, `pts_us`, `seq` and `data`. Live packets and server recordings carry encoded RTP payloads, `timestamp` and `marker`. Group by participant and codec before decoding.
+
+## Add a voice agent
+
+Create a call with an optional last seat for `openai-realtime` or `openai-live`. The AI seat counts toward the eight-seat limit. Only the creator can connect it. In a private call, Studio and Chat can send GPT-Live requests for project work to the selected agent thread.
+
+```ts
+const { calls } = client.project(projectId).agent("helper");
+const call = await calls.create([], { provider: "openai-live", video: true });
+// Join your own WebRTC peer using the returned roster.
+const agent = await calls.openAgent(call.call_id);
+try {
+  await calls.bridge(call.call_id);
+  for await (const event of agent) {
+    handleAgentEvent(event, agent);
+  }
+} finally {
+  agent.close();
+}
+```
+
+Use H.264 for GPT-Live video. The bridge sends the creator's enabled camera and the call audio to GPT-Live. Realtime receives audio. Open the optional `/calls/{call_id}/agent` WebSocket before connecting a GPT-Live peer to receive delegation events. Return a result for an outstanding delegation using `agent.respond(delegationId, content, "thinking")`. Keep any project data you send appropriate for everyone on the call.
+
+Direct HTTP clients can request `POST /llm/realtime/credentials` with account authorization, a `Meshagent-Project-Id` header and a JSON `protocol` and `model`. Use `live` for GPT-Live, `webrtc` for Realtime and `transcription` for server speech recognition. Pass the returned `value` as `credential` to `POST /calls/{call_id}/bridge` or the server transcription request before expiry. Never put a credential in a URL or log it.
+
+```bash
+meshagent media list --room demo --agent helper -o json
+meshagent media grant "$CALL_ID" "$WORKER_ID" --role transcriber --role subscribe_media --room demo --agent helper
+meshagent media transcribe "$CALL_ID" --source server --room demo --agent helper -o json
+meshagent media stream watch "$STREAM_ID" --room demo --agent helper
+meshagent media stream close "$STREAM_ID" --room demo --agent helper
+```
+
 ## Report usage
 
 With project usage permission, run `meshagent media usage -o json` for the previous 24 hours. Use `--start` and `--end` with timezone-aware timestamps for a window of up to 93 days. The endpoint is `GET /accounts/projects/{project_id}/webrtc-usage?start=…&end=…`.
 
-Voice and video count each connected participant once. Divide `connected_seconds` by 60 for participant minutes. Display time measures Machine viewers separately. Uploads count bytes received by the media worker and downloads count bytes sent. Relayed traffic counts once. Reports can lag behind the call. Check the returned `warnings` before using the totals.
+Voice and video count each connected participant once, including AI peers. The optional `call_owners` breakdown groups calls by resource type and stable ID. Totals include all resources even when the breakdown is limited to the 256 busiest. Divide `connected_seconds` by 60 for participant minutes. Display time measures Machine viewers separately. Uploads count bytes received by the media worker and downloads count bytes sent. Relayed traffic counts once. Reports can lag behind the call. Check the returned `warnings` before using the totals.
