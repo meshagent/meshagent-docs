@@ -293,6 +293,36 @@ server. Its native connector does not support custom headers, OpenAI connector
 IDs; these configurations return explicit errors. Configured toolkits are
 rebuilt for the selected provider on each turn, including provider changes.
 
+### Delegate a function to the client
+
+A client can supply the implementation of an existing function for one turn. Each managed toolkit defaults to `final: false`. To keep a toolkit's functions on the configured executor, set `final: true` on that toolkit. In Studio, edit the toolkit in the agent settings.
+
+```yaml
+toolkits:
+  - type: artifacts
+    final: false
+  - type: web_fetch
+    final: true
+```
+
+Send an explicit `override` in the turn's `client_toolkits`. In this example the model still calls `artifacts.write_file` with its configured schema. The initiating client receives a private `client_tool_call.requested` for `write_here` and returns a `client_tool_call.response` with the same request ID.
+
+```json
+{
+  "client_toolkits": [
+    {
+      "name": "write_here",
+      "input_schema": {},
+      "override": { "toolkit": "artifacts", "tool": "write_file" }
+    }
+  ]
+}
+```
+
+The override changes who executes the function. Matching a function name alone creates a separate client tool. The server rejects an unknown, ambiguous, duplicate or locked target. A failed delegated call never falls back to the configured executor. Send the override again for each turn that needs it.
+
+Delegation applies to functions the runtime can execute locally, including eligible artifact, skill, room and web fetch functions. Provider-hosted tools such as image generation and hosted MCP run at the provider. A client has to authorize each operation it implements. In particular, validate paths and resource IDs before reading or writing local files. [Channel agents](/agents/artifacts#channel-artifacts) use this mechanism to keep their output in the channel.
+
 ## Guardrails
 
 Add `guardrails` at the top level of the managed-agent configuration, alongside
@@ -382,7 +412,7 @@ Tool matches are exact function names or qualified `toolkit.function` names.
 Embedded Python tools use the `managed_python` toolkit. A configured match that
 cannot be intercepted by the runtime fails the turn; it is not silently skipped.
 Client-side tools can be used with input guardrails. They use the `client` toolkit,
-so a tool guardrail can match a client tool as `client.function_name`. An input
+so a tool guardrail can match a client tool as `client.function_name`. An override retains its configured name, such as `artifacts.write_file`. An input
 guardrail checks the conversation before generation or any client tool call.
 Provider-hosted tools, including native web search and hosted MCP, do not expose
 local execution boundaries for these tool checks. Use their allowlists and
