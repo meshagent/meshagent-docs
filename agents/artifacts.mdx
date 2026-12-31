@@ -87,6 +87,13 @@ All threads in a [channel](/project_admin/channels) use one library. Open **Arti
 
 Channel viewers can read the library. **Post** allows creating and editing shared artifacts. **Delete own** permits a creator to delete their artifacts. **Moderate** and channel administration permit deleting any artifact. Removing files requires both write and applicable deletion access. Channel artifacts stay private to the channel and cannot be published to a domain.
 
+When you mention an agent, the channel worker acts as its client. It opens a temporary conversation and checks the author's channel and agent access. The worker handles eligible artifact calls itself. It keeps the channel credential private and rechecks access for each operation.
+
+- Attach a file to share just that file. Attach the whole artifact to share its other files too. Pasting an artifact URL into text grants no additional access.
+- With a writable artifacts toolkit, an agent can create, write and attach artifacts in its child thread. Later turns can update that thread's own outputs. Sharing an existing input never gives the agent permission to overwrite it.
+- `read_only: true` limits delegated tools to reads, listings and attachments. `final: true` disables delegation for that toolkit. The temporary session has no fallback to the managed agent's artifact library.
+- Native generated images and file outputs are saved by the channel worker independently of delegated tools. Images open as a gallery. The thread stores references to the files. The artifact annotations `meshagent.thread`, `meshagent.agent` and `meshagent.response` identify the source.
+
 ## Permissions
 
 For an agent with participant isolation, each participant has a separate library across that agent's conversations. For shared threads, everyone who can run that agent shares the global library. Unimpersonated API keys follow the existing `api-key` namespace. Changing the agent's isolation switches the visible library. It does not convert private artifacts to shared ones.

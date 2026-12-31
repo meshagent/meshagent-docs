@@ -158,6 +158,41 @@ await chat.post(child.thread_id, "Which test would you add?")
 
 The worker starts a temporary agent thread with `store: false`, restores earlier turns in order and disconnects at the end of each turn. Agent responses stream to subscribers of the child thread. The channel keeps the durable conversation and advances the thread offset once per completed response. A normal managed-agent client can also send `store: false` on `StartThread` to keep a conversation private to its connection. Closing that connection discards the temporary state. Channel threads always use durable storage.
 
+### Choose a model and control a turn
+
+In Studio, choose an agent from the **@** menu to reveal its model and reasoning controls. A child thread keeps those controls for its agent. Stop interrupts the current turn. Steer sends a follow-up when the agent is ready. Private prompts for secrets, approvals and client tools appear only on the connection that sent the original post.
+
+Subscribe to live events before sending an interactive post. Fetch the model catalog for each selected agent and pass its stable ID as the key in the post options. For example, this Python client selects the first provider's default model after looking up the catalog.
+
+```python
+from meshagent.agents import ChannelAgentOptions, channel_agent_mention
+
+catalog = await chat.agent_models(agent.id)
+provider = catalog.providers[0]
+choice = ChannelAgentOptions(
+    provider=provider.name, backend=provider.backend, model=provider.default_model
+)
+post = await chat.post(
+    thread_id,
+    f"{channel_agent_mention(agent.id, agent.name)} Review this draft",
+    agent_options={agent.id: choice},
+)
+```
+
+| SDK | Model catalog | Post with choices | Send a control |
+| --- | --- | --- | --- |
+| Python | `agent_models` | `post(..., agent_options=...)` | `agent_control` |
+| TypeScript | `agentModels` | `post(path, text, files, { agentOptions })` | `agentControl` |
+| Dart | `agentModels` | `post(..., agentOptions: ...)` | `agentControl` |
+| Rust | `agent_models` | `post_content_with_options` | `agent_control` |
+| .NET | `AgentModels` | `PostWithOptions` | `AgentControl` |
+
+Each entry in `metadata.agent_options` applies to one mentioned agent or to the agent bound to the child. SDK options default to `interactive: true`. Omit options for a standard noninteractive post. Client tools require a single selected agent. The channel worker is the agent's client for [artifact operations](/agents/artifacts#channel-artifacts). It reserves the `artifacts` override target and the `channel_artifacts_` handler prefix. A participant claiming either gets `invalid_request` before the channel writes a message or creates a child. This also applies when the managed toolkit allows overrides.
+
+The private `channel.agent.active` event includes the original `source_message_id`, the child thread ID and the turn ID. Use these IDs on the originating connection to steer, interrupt, or answer a pending request. Each prompt accepts one answer. The grant ends with `channel.agent.done` or disconnection. History and offline replay contain the shared conversation, including accepted steering, without the private requests or replies. An agent can still include information from tool results in its public answer.
+
+In Python, register a listener before posting. `ChannelAgentTurn.from_event(payload)` accepts the raw event from `chat.add_event_listener` or a parsed message. Match its `source_message_id` to the request ID you passed as `message_id` when posting. Send controls on that same client. Reopening the thread on another connection gives access to its history without control of the earlier turn.
+
 ## Use the CLI
 
 With the project selected, set `CHANNEL_ID` and `THREAD_ID` to the IDs you want to use. Set `USER_ID` to the ID of a person from the member list. For a room channel add `--room ROOM_NAME` to each command.
