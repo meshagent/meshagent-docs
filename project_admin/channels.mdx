@@ -18,6 +18,25 @@ The project and a room can each have a channel named `design`. A room channel ke
 
 In Accounts, **Storage** groups the room’s channel traffic with the room’s other traffic. Choose **Project channels** under **Group by** to rank channels created directly in the project. Select an owner to see daily reads and writes. When a resource name is unavailable, Accounts shows the storage owner’s ID.
 
+## Find a channel by name
+
+In a channel URL, SDK call, or CLI command, use `name:design` to select the channel named `design`. Include the parent room for a room channel. Even a name that looks like a UUID works. An unprefixed UUID or `id:<uuid>` selects the channel by ID.
+
+```bash
+meshagent channel get name:design
+meshagent channel thread list name:design --room name:engineering
+```
+
+```http
+GET /accounts/projects/name:acme/rooms/name:engineering/channels/name:design
+```
+
+Creating a channel takes a plain name, optional metadata and annotations. The server assigns its ID. Keep that ID to follow the same channel across renames. Rust's `ChannelsClient::get_by_name` and .NET's `ChannelsClient.GetByName` return the channel record, including its typed ID. Python, TypeScript and Dart can pass the selector directly in the channel ID argument.
+
+A room channel can reference both project agents and room agents. If both have the same name, adding or removing an agent by that name returns HTTP 409. Use the agent's ID to select one. Mentions inside messages always reference the ID.
+
+See [resource addressing](./projects#address-a-resource-by-name-or-id) for the other supported resources.
+
 ## Attach files
 
 Open the paperclip menu and choose **Add photos & files**, paste a file into the composer, or drop files onto the conversation. Remove anything you don't want to share before you send. You can send files with or without a caption.

@@ -58,6 +58,30 @@ meshagent project activate -i
 
 Once a project is active, commands for [rooms](../room_api/overview), [services](../services/deployment/deploy_services), [API keys](./api_keys), [routes](./routes), [mailboxes](./mailboxes), [feeds](./feeds), and [scheduled tasks](./scheduled_tasks) use that project by default.
 
+## Address a resource by name or ID
+
+Use `name:design` to look up the exact name or `id:4a24b640-eacc-4229-8a8f-30225bc2bf03` to look up a UUID. Pass the selector in the same place as the usual identifier. A prefix selects one kind of lookup. If it misses, the request fails even if the other kind would have found a resource. Malformed ID selectors return HTTP 400.
+
+| Existing resource | What follows `name:` |
+| --- | --- |
+| Project | The unique project key shown by `meshagent project list`. Display names can repeat. |
+| Room, group, service account, repository, feed or machine | Its name in the selected project |
+| Mailbox | Its email address |
+| Channel, managed agent or service | Its name in the selected project or room |
+| Storage connection or volume | Its name in the selected room |
+| Artifact | Its name under the selected project, room, agent or channel |
+
+For example, if a room is named `4a24b640-eacc-4229-8a8f-30225bc2bf03`, use `name:4a24b640-eacc-4229-8a8f-30225bc2bf03` for that room, even when a different room has that ID. Select each parent separately. Encode each path parameter as one URL segment, including any slash in a repository name.
+
+```http
+GET /accounts/projects/name:acme/rooms/name:design
+GET /accounts/projects/name:acme/repositories/name:apps%2Fdemo
+```
+
+Bare values keep their previous meaning. For example, the room detail API checks the name first and then the ID. The channel detail API still treats a bare value as an ID. Dedicated by-name and by-key routes still take the literal name or key.
+
+Selectors address existing resources. When creating a resource, send the plain name in the creation request. Use the returned ID for stored references, tokens, and operations that must keep addressing the same object across renames. Selectors do not change permissions. Use the ID for an IAM policy on a nested resource when the policy URL omits its parent.
+
 ## What lives at the project level
 
 - [Project Roles and Access](./project_roles): members, roles, and room-creation permissions
