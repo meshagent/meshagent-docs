@@ -34,7 +34,7 @@ OpenAIResponsesAdapter(
 - `client` – reuse an existing `AsyncOpenAI` client; otherwise the adapter creates one via `meshagent.openai.proxy.get_client`.
 - `base_url` – override the provider base URL used when the adapter creates its own client. Defaults to `OPENAI_BASE_URL` when omitted.
 - `response_options` – extra parameters passed to `responses.create`.
-- `reasoning_effort` – populates the Responses API `reasoning` options.
+- `reasoning_effort` – sets the default effort. Use a supported fixed level such as `"high"`, or `"persistent"` on GPT-6.3 Astra.
 - `provider` – label emitted in telemetry and logs.
 - `log_requests` – when true, logs HTTP requests for debugging.
 - `max_output_tokens` – cap output tokens per response; also used when deciding whether to compact the context.
@@ -43,6 +43,29 @@ OpenAIResponsesAdapter(
   - `standalone` uses manual `responses.compact` preflight in the adapter.
   - `none` disables both auto and manual compaction.
 - `compaction_threshold` – threshold used for compaction (`compact_threshold` in Responses `context_management` entries and manual preflight trigger in `standalone` mode).
+
+## Per-turn reasoning
+
+[Agent model listings](../managed_agents#choose-reasoning-effort) report supported levels and persistent reasoning separately. With an open Python chat session, choose a model from the listing and set effort when you start a turn.
+
+```python
+async def start_review(session):
+    catalog = await session.request_models()
+    for provider in catalog.providers:
+        for model in provider.models:
+            if not model.supports_persistent_reasoning:
+                continue
+            await session.change_model(
+                provider=provider.name, backend=provider.backend, model=model.name
+            )
+            return await session.send_text(
+                text="Review the migration and run the integration tests.",
+                reasoning_effort="persistent",
+            )
+    raise ValueError("This agent has no model with persistent reasoning")
+```
+
+When calling `create_response()` directly, pass `options={"reasoning_effort": "high"}` to override the adapter default for one turn. For `"persistent"`, the adapter adds OpenAI’s hosted clock and requests the [24-hour deadline](https://developers.openai.com/api/docs/guides/persistent-reasoning) in place of a fixed effort. Time spent waiting for tools counts toward the deadline. If it expires, the turn stops. Start a new turn to continue.
 
 ## Tool provider integration
 The adapter includes several OpenAI native tool wrappers. Agents can use them directly, or override them with agent-specific wrappers that add persistence and room-specific behavior.

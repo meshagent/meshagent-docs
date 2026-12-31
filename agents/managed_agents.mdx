@@ -20,6 +20,16 @@ The managed agent supports [OpenAI mid-turn steering](https://developers.openai.
 
 Closing Chat or losing the connection lets a server-side turn continue. Tools that require the disconnected client are cancelled. The worker starts its idle grace period once the last connection closes and all queued and running turns finish across the agent process. The default grace period is 30 seconds. A reconnect resets it. Reopen a saved thread to see the result. Explicit interruption, shutdown and loss of worker ownership can still stop a turn.
 
+### Choose reasoning effort
+
+In Studio or Chat, select a model and open **Effort** next to the model name. **Auto** uses the agent’s default. The slider shows the levels that model offers. If the model supports [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning), choose **∞** at the right end to let it work on a task for up to 24 hours. It can finish earlier and may use more tokens. **Steer** keeps the current deadline and **Stop** interrupts the turn.
+
+To try it with OpenAI, add `gpt-6.3-astra` to the agent’s allowed models and select it in the composer. Changing models resets the effort picker to **Auto**. Agents that advertise no effort options have no picker.
+
+For a custom client, request `meshagent.agent.models.request` and inspect each model in `meshagent.agent.models.response`. The ordered `supported_reasoning_efforts` list contains the fixed choices. Offer `"persistent"` separately when `supports_persistent_reasoning` is true. Treat missing fields as an empty list and false. A `meshagent.agent.model.changed` event includes the same capabilities.
+
+Send `reasoning_effort` on a `meshagent.agent.thread.start` with an initial message or on a `meshagent.agent.turn.start`. Each turn can override the default independently. Omit the field for the default. Steering an existing turn leaves its effort unchanged.
+
 ## Room managed agents
 
 Use **Agents…** in the room's Studio menu, or add an `agents` entry to a [room Deployment manifest](../services/deployment/deploy_services). Room agents use the same configuration and runtime. Each room has its own agent names and private thread storage. Threads use participant isolation by default.
