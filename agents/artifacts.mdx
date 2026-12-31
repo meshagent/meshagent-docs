@@ -3,7 +3,7 @@ title: Versioned artifacts
 description: Build, edit and preview artifacts across conversations. Publish a specific revision to a public or private route.
 ---
 
-An artifact is a named repository of files. A project, room, project managed agent or room managed agent owns it. It has a stable UUID, a name, a title, a description, an entrypoint (default `index.html`), JSON metadata and string annotations. Each new artifact starts with an empty `main` branch.
+An artifact is a named repository of files. A project, room, channel or managed agent owns it. It has a stable UUID, a name, a title, a description, an entrypoint (default `index.html`), JSON metadata and string annotations. Each new artifact starts with an empty `main` branch.
 
 **A conversation can refer to an artifact without owning it.** You can return to the same artifact from another conversation with the same agent and audience. Deleting a conversation leaves the artifact, its history and its routes intact.
 
@@ -15,6 +15,16 @@ An artifact is a named repository of files. A project, room, project managed age
 4. **Restore to main** saves the selected snapshot as a new revision. The original edits remain in history. Use **Publish version** separately to change what a shared link serves.
 
 You can also find artifacts in the agent's **Artifacts** library before starting a new chat. A message attachment contains `artifact://{artifact_id}` or `artifact://{artifact_id}/{encoded_path}`. References carry no credentials. Copying one grants no access.
+
+## Attach a file to a message
+
+In Chat or Studio, add files from the composer, paste them, or drag them into the conversation. You can remove individual files while drafting. When you send, the app commits the new files together in one artifact. Each file gets its own attachment in the message. To reuse an existing file, open **Attach artifact** and choose the folder beside the artifact. Choosing its title attaches the whole artifact. In Studio, you can also open the agent’s **Artifacts** tab and choose **Attach a file to chat** from an artifact’s menu.
+
+The app saves files this way for channels and for managed agents with storage enabled, an artifacts toolkit and a user who can write to the library. The agent's toolkit can be read-only. The managed agent can read up to 16 MiB per artifact file. Other agent configurations continue to receive inline uploads.
+
+Open an attached PDF to read it beside the conversation. You can change pages, zoom, select text and download the original. The same reader opens PDFs from **Files**. Artifact PDFs and images larger than 32 MiB are available to download. A batch of images opens as a thumbnail gallery in **Artifacts**. Choose an image in the conversation to open it directly and use the filmstrip to browse the rest.
+
+Sharing a file makes it available to the audience of the owning library. Deleting a message leaves the artifact in the library. To remove it, delete it from **Artifacts** with the appropriate permission.
 
 ## Enable the toolkit
 
@@ -39,6 +49,8 @@ An agent with saved conversations can have one artifacts toolkit. Enabling the t
 | Import an asset | `save_url_as` | Write access and `web_fetch` |
 | Delete | `delete_file`, `delete_artifact` | Write access and `allow_delete: true` |
 | Publish | `publish_artifact`, `unpublish_artifact` | Write access and `allow_publish: true` |
+
+To send a specific file in a reply, the agent calls `attach_artifact` with the `artifact_id` and a relative `path` such as `reports/Field notes.pdf`. The file must exist on `main`. Omitting `path` attaches the whole artifact.
 
 A file edit commits to the selected branch. The default branch is `main`. Publishing changes which revision existing routes serve. The agent tools cannot create a public route. Restoring or merging a revision that removes files requires deletion permission.
 
@@ -68,6 +80,12 @@ For `patch_file`, supply `artifact_id`, `path`, `message` and an OpenAI-style up
 ```json
 {"path":"index.html","artifact_id":"d00f3409-1b73-49c5-b44e-dba6e3da42fe","message":"Rename the draft heading to Report","diff":"@@\n-<h1>Draft</h1>\n+<h1>Report</h1>"}
 ```
+
+## Channel artifacts
+
+All threads in a [channel](/project_admin/channels) use one library. Open **Artifacts** in the channel or attach an item from the thread composer. The link uses the same `artifact://` reference across threads. Each reader still needs access to the owning channel.
+
+Channel viewers can read the library. **Post** allows creating and editing shared artifacts. **Delete own** permits a creator to delete their artifacts. **Moderate** and channel administration permit deleting any artifact. Removing files requires both write and applicable deletion access. Channel artifacts stay private to the channel and cannot be published to a domain.
 
 ## Permissions
 
@@ -133,7 +151,8 @@ await artifacts.files(item.id).upload(
 head = (await artifacts.branch(item.id)).head
 snapshot = artifacts.revision_files(item.id, head.revision)
 html = await snapshot.download("index.html")
-print(item.reference(), (await artifacts.preview(item.id)).url)
+print(item.reference(), item.reference("index.html"))
+print((await artifacts.preview(item.id)).url)
 ```
 
 TypeScript and Dart also expose `agent.artifacts`. In .NET use `agent.Artifacts`. In Rust use `agent.artifacts()?` or `api.artifacts(target)?`. The collection belongs directly to the selected owner.
@@ -146,6 +165,8 @@ Use the API domain and encode each room, agent and path segment separately. Requ
 | --- | --- |
 | Project | `/v1/projects/{project_id}/artifacts` |
 | Room | `/v1/projects/{project_id}/rooms/{room}/artifacts` |
+| Project channel | `/v1/projects/{project_id}/channels/{channel_id}/artifacts` |
+| Room channel | `/v1/projects/{project_id}/rooms/{room}/channels/{channel_id}/artifacts` |
 | Project agent | `/v1/projects/{project_id}/agents/{agent}/artifacts` |
 | Room agent | `/v1/projects/{project_id}/rooms/{room}/agents/{agent}/artifacts` |
 

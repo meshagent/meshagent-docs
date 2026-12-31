@@ -68,6 +68,7 @@ the site is rebound to another resource. The visitor ID is not itself a credenti
 | --- | --- |
 | `project` | The top-level project boundary. Project roles can grant project-wide create, inventory, manage, billing, LLM proxy, and group-management access. |
 | `room` | A room and its room-scoped APIs, including meetings. |
+| `channel` | A project or room [channel](/project_admin/channels), including its threads and shared artifacts. |
 | `machine` | An individual Machine with its own power, control and administration grants. |
 | `agent` | A managed agent resource. Managed agent resource policies use the generic IAM policy API. The agent run-as identity is configured separately. |
 | `group` | A group and its membership. |
@@ -97,6 +98,9 @@ Policy operations on a `service_account` resource require the caller's effective
 | `admin` | Full project administration | Grants administrative project roles, including Machine creation, inventory and management. Cross-scope conversation access requires an explicit thread role. |
 | `developer` | Operational project access | Grants developer access, including inventory/manage access for rooms, agents, repositories, feeds, service inventory, mailbox inventory, route inventory, scheduled task inventory, feed subscription inventory, LLM logger inventory, usage reporting, service account creation/inventory, and participant token creation. |
 | `room_creator` | Room creation | Create rooms. |
+| `channel_creator` | Channel creation | Create project channels. The creator becomes a channel admin. |
+| `channel_inventory` | Channel inventory | List and inspect channel records across the project. |
+| `channel_manager` | Channel management | Manage channel records, deletion and access policies across the project. |
 | `room_inventory` | Room inventory | List and inspect room inventory across the project. |
 | `room_manager` | Room management | Manage rooms across the project. |
 | `machine_creator` | Machine creation | Create Machines. |
@@ -262,6 +266,21 @@ As a project member, send the following body to `POST /accounts/projects/{projec
 
 The response's `allowed` field reports the result for that one relation. The API takes a single relation name and `allow` takes a list of names. Neither evaluates CEL or OpenFGA model expressions.
 
+## Channel Roles
+
+Project and room channels have their own IAM policy, keyed by channel UUID. Project inventory or management alone grants no access to messages or artifacts. For a room channel, the room's `can_manage` relation confers channel administration. Other room participants need explicit grants. A manager who loses access to the room keeps only separately granted channel roles.
+
+| Role | Operations |
+| --- | --- |
+| `view` | Read conversations, artifacts and changes. |
+| `post` | Create threads, reply, and create or edit shared artifacts. |
+| `edit_own` | Edit your posts and the properties of your threads. |
+| `delete_own` | Delete your posts and artifacts. Delete your own threads until the first reply by another author. |
+| `moderate` | Remove any post, thread or artifact. Edit thread properties. |
+| `admin` | All channel operations and access management. |
+
+These roles include viewing. Editing another author's message is never permitted. See [Channels](/project_admin/channels) for examples.
+
 ## Machine Roles
 
 Project `developer` alone grants neither Machine management nor Machine inventory. Use the project `machine_inventory` role for read-only access to the list of Machines. Give each person the roles they need on individual Machines.
@@ -322,6 +341,7 @@ OAuth scopes are token scopes, not OpenFGA resource roles. MeshAgent accepts the
 | Projects | `projects:read`, `projects:update`, `projects:iam.read`, `projects:iam.write`, `projects:billing.read`, `projects:billing.write` |
 | WebRTC calls and archives | `media:call`. Project calls require membership and an invitation to join. Room meetings use room grants. Agent calls follow thread access. Machine calls require Machine control. |
 | Machines | `machines:create`, `machines:read`, `machines:update`, `machines:delete`, `machines:start`, `machines:stop`, `machines:control` |
+| Channels | `channels:create`, `channels:read`, `channels:update`, `channels:delete`, `channels:post`, `channels:edit_own`, `channels:delete_own`, `channels:moderate` |
 | Rooms | `rooms:create`, `rooms:read`, `rooms:connect`, `rooms:update`, `rooms:delete` |
 | Managed agents | `agents:create`, `agents:read`, `agents:update`, `agents:delete`, `agents:run`, `agents:sessions.read` |
 | Mailboxes | `mailboxes:create`, `mailboxes:read`, `mailboxes:update`, `mailboxes:delete` |
@@ -345,6 +365,9 @@ Effective permissions are the checks MeshAgent evaluates after combining direct 
 | --- | --- | --- | --- |
 | `room.can_use` | Rooms | `guest`, `viewer`, `operator`, `developer`, or `admin` on the room | Whether the subject has a room use role. Site roles alone do not satisfy this check. |
 | `room.accessible` | Rooms | `list`, `room.can_use`, or `room.can_access_files` | Whether the room is visible or otherwise accessible to the subject. |
+| `channel.can_manage` | Channels | Channel `admin` or project `channel_manager` | Manage the resource and its grants. |
+| `channel.can_inventory` | Channels | Project `channel_inventory` | Inspect channel records. |
+| `channel.can_view` | Channels | Any content role or channel `admin` | Read thread content and artifacts. |
 | `room.can_inventory` | Rooms | Project `room_inventory` | Whether the subject can inspect room inventory. |
 | `room.can_debug` | Rooms | Room `developer`, room `admin`, or project `room_manager` | Whether the subject can use room debugging surfaces. |
 | `room.can_manage` | Rooms | Room `admin` or project `room_manager` | Whether the subject can manage the room. |

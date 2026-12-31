@@ -1,0 +1,389 @@
+---
+title: Channels
+description: Create shared conversations, filter threads by annotation, and share versioned artifacts at project or room scope.
+---
+
+A channel groups conversations by topic. Everyone with channel access sees the same threads and the same artifact library. Posting sends a message to the participants without invoking a model.
+
+## Open a channel in Studio
+
+1. For a project channel, open **Channels** in the sidebar. For a room channel, open **Rooms**, choose the room's actions menu, then choose **Channels**.
+2. Choose **New channel**. Give it a unique name within that project or room. Names can use lowercase letters, numbers and internal hyphens, up to 63 characters.
+3. From the menu next to the channel name, choose **Permissions** to grant access. For a participant who can contribute and revise their own work, select **Post**, **Edit own** and **Delete own**.
+4. Choose **New thread**. Give the thread a name, add optional metadata and annotations, then choose **Create thread**.
+5. Use **Sort and filter threads** beside the thread count. Choose creation time or last update and either direction. Add one annotation per filter or enable **Unread only**, then choose **Apply**.
+6. Open a thread's actions menu to **Mark read** or **Mark unread**. Use **Mark unread from here** on a message to return to that position later. Studio acknowledges visible messages when the conversation is in focus.
+
+The project and a room can each have a channel named `design`. A room channel keeps its history and artifacts when the room is renamed. Deleting the room also deletes its channels. Room channel storage counts toward the room.
+
+In Accounts, **Storage** groups the room’s channel traffic with the room’s other traffic. Choose **Project channels** under **Group by** to rank channels created directly in the project. Select an owner to see daily reads and writes. When a resource name is unavailable, Accounts shows the storage owner’s ID.
+
+## Attach files
+
+Open the paperclip menu and choose **Add photos & files**, paste a file into the composer, or drop files onto the conversation. Remove anything you don't want to share before you send. You can send files with or without a caption.
+
+Studio starts uploading when you send. It saves the new files together in one [artifact](/agents/artifacts) and posts a separate link for each file. If two names match, Studio adds a number to keep both. The files are available in **Artifacts** across the channel, including after the message is deleted.
+
+- Open a PDF to change pages, zoom, select text, or download the original. Download PDFs and images over 32 MiB to view them locally.
+- Send only images to create a gallery. Open it from **Artifacts** to see thumbnails, or select an image in the conversation to start there.
+- To reuse a file, choose **Attach artifact** from the paperclip menu and use the folder beside an artifact to pick a file. Select the artifact itself to attach the whole thing. Neither action copies the files.
+
+File links follow the latest version on `main`. Everyone with channel view access can read them. Use **Version history** to inspect an earlier revision.
+
+## Set thread properties
+
+Both channels and threads have a JSON object for **metadata** and a string map for **annotations**. Use metadata for structured values like `{"estimate":{"days":3}}`. Use annotations such as `area=web` and `stage=review` for indexed thread searches. Channel properties and thread properties are independent.
+
+Thread filters match every supplied key and value exactly, including case and empty values. The total is the number of matching threads before pagination. The default order is last updated, newest first. Messages, edits, removals and changes to the thread itself update this time. Creation time stays fixed. Equal times sort by thread path.
+
+Each thread supports up to 32 annotations. Keys must be nonblank and at most 256 UTF-8 bytes. Values can be up to 1,024 bytes each. The combined serialized metadata and annotations must fit in 8 KiB. Keep larger content in an [artifact](/agents/artifacts).
+
+To change properties, open the menu next to the thread title and choose **Edit thread**. In the SDKs, a supplied map replaces that entire map. Omit a field to preserve its current value, or pass `{}` to clear a map.
+
+## Grant access
+
+The [IAM resource](/project_admin/iam_roles_and_permissions#channel-roles) is the channel UUID. Managing a project channel requires `channel_manager` on the project or `admin` on the channel. Creating one requires `channel_creator`. The creator receives channel administration access. Room owners and managers who have `room.can_manage` can create and administer the room's channels. That administration follows their room role. Other room participants need an explicit channel grant.
+
+You can also grant access from **Access management** in Accounts. Open **Permissions** for a member, group or service account and choose **Add permissions**. Select **Channel** and choose the project or the parent room under **Channel location**. Select **Project** instead to grant channel creation, inventory or management across the project.
+
+| Channel role | What it allows |
+| --- | --- |
+| `view` | Read threads, messages, history and shared artifacts. Sync changes and manage your own read positions and device checkpoints. |
+| `post` | Start threads, post messages, signal typing, create artifacts and edit shared artifacts. |
+| `edit_own` | Edit your messages and change the title, metadata and annotations of threads you created. |
+| `delete_own` | Delete your messages and artifacts. Delete a thread you created until someone else first replies. Removing their reply does not restore this permission. |
+| `moderate` | Delete any message, thread or artifact. Change any thread's title and properties. Only the author with edit access can change their message text. |
+| `admin` | All channel operations, including settings, deletion and grants. |
+
+Each content role includes viewing. Grant **Post** separately to moderators who should participate. Project inventory and management grants alone expose channel records without granting conversations or artifacts.
+
+Shared channels accept completed text posts and canonical `artifact://` file references. The worker assigns the writer, timestamp, position and message ID. Clients, including moderators, cannot append raw stream records, model output, tool calls, token deltas or server events. Only the service can publish a verified agent response.
+
+## Mention a member
+
+In a draft or an edit, type `@` and part of a name. Use the arrow keys and Enter to select a person, or choose **More members** to continue through the list. The short ID distinguishes people with the same name. Recipients can open **Mentions** beside the thread list to find the conversation.
+
+To build a picker, list members of the specific channel. This requires channel view access and the `channels:read` OAuth scope. Each result contains a user ID and a display name. Named users with effective view access qualify, including access through groups and room administration. A project inventory role, room participation or public visibility alone does not make someone a member. Agents and service accounts can post with the right grant, but the picker lists people.
+
+Use one of these GET routes. Encode the room name as a single path component.
+
+```http
+GET /accounts/projects/{project_id}/channels/{channel_id}/members?page_size=10&filter=Ari
+GET /accounts/projects/{project_id}/rooms/{room_name}/channels/{channel_id}/members?page_size=10&filter=Ari
+```
+
+```json
+{
+  "members": [
+    { "id": "bda3d723-b46f-4d4b-901c-e965dab06d23", "name": "Ari Lee" }
+  ],
+  "continuation_token": null
+}
+```
+
+Results are ordered by user ID. All terms in `filter` must match the display name or ID, ignoring case. For another page, URL-encode the returned `continuation_token` and send it with the same filter. Restart the search when the query or channel changes. A null token ends the list. The default `page_size` is 50 and the maximum is 100.
+
+| SDK | Get a page | Format the selected member |
+| --- | --- | --- |
+| Python | `api.list_channel_members(project_id=project_id, channel_id=channel_id, filter=query)` | `channel_mention(member.id, member.name)` |
+| TypeScript | `api.listChannelMembers(projectId, channelId, { filter: query })` | `channelMention(member.id, member.name)` |
+| Dart | `channels.listMembers(channelId, filter: query)` | `channelMention(member.id, member.name)` |
+| Rust | `channel.list_members(50, None, Some(query))` | `channel_mention(&member.id.to_string(), &member.name)` |
+| .NET | `channel.ListMembers(filter: query)` | `ChannelMention.Format(member.Id.ToString(), member.Name)` |
+
+For a room channel pass the room name in the request or use its room-scoped client. Use `get_policy` in Rust or `GetPolicy` in .NET for the direct grants that administrators can modify. The members endpoint includes effective access through groups and returns no email addresses or role assignments.
+
+The helpers build an inline Markdown link such as `[@Ari Lee](mention://bda3d723-b46f-4d4b-901c-e965dab06d23?name=Ari%20Lee)`. The user ID selects the recipient. The name is for display. A plain `@Ari`, an image or a code example sends no notification. The server checks membership again on submission and rejects the entire post or edit if a target is ineligible. One message can mention up to 16 distinct users.
+
+The recipient gets a private `channel.mention` event. Repeating a link, mentioning yourself or retrying the same post with its idempotency key sends no extra notification. Editing a message notifies newly added recipients. The event points to a post by thread path, position and message ID. Resolve it against current messages before showing a preview so a deleted message stays hidden.
+
+## Mention an agent
+
+1. A channel admin opens **Agents** in Studio and selects an agent to add. Project channels can use project agents. Room channels can also use agents from that same room. Adding an agent requires permission to run it.
+2. In a regular thread, type **@** and choose an agent. Send the message and follow the conversation link on the post. A separate child thread opens for each distinct agent. Its first message is the original post. The agent receives that post and the subsequent conversation in its child thread. Other messages in the parent thread stay outside the agent's context.
+3. Reply in the child thread without repeating the mention. Each sender needs both channel post access and permission to run that agent. An unavailable agent or a denied permission rejects the post before the conversation changes. To use another agent, mention it from the parent thread.
+
+Anyone with channel view access can read the shared conversation, including agent replies. Consider that audience when sharing files or asking about private data. Removing an agent from **Agents** prevents new turns and preserves existing history. Moderators can delete replies. Delete child threads before deleting their parent.
+
+```bash
+meshagent channel agent add "$CHANNEL_ID" "$AGENT_ID"
+meshagent channel agent list "$CHANNEL_ID"
+meshagent channel message post "$CHANNEL_ID" "$THREAD_ID" \
+  --text "Review the change" --mention-agent "$AGENT_ID=Reviewer"
+meshagent channel thread list "$CHANNEL_ID" --parent-thread "$THREAD_ID"
+meshagent channel message post "$CHANNEL_ID" "$CHILD_ID" --text "Which test would you add?"
+meshagent channel agent remove "$CHANNEL_ID" "$AGENT_ID"
+```
+
+The directory returns stable agent IDs. Use the SDK helpers to encode a link such as `[@Reviewer](mention://agent/452491b4-e33b-4174-b34d-c008bca4886e?name=Reviewer)`. A display name alone never starts an agent. An edit cannot start another conversation.
+
+| SDK | List agents | Format the link |
+| --- | --- | --- |
+| Python | `api.list_channel_agents(project_id=project_id, channel_id=channel_id)` | `channel_agent_mention(agent.id, agent.name)` |
+| TypeScript | `api.listChannelAgents(projectId, channelId)` | `channelAgentMention(agent.id, agent.name)` |
+| Dart | `channels.listAgents(channelId)` | `channelAgentMention(agent.id, agent.name)` |
+| Rust | `channel.list_agents()` | `channel_agent_mention(agent.id, &agent.name)` |
+| .NET | `channel.ListAgents()` | `ChannelMention.FormatAgent(agent.Id, agent.Name)` |
+
+Read the child links from the accepted post's `metadata.agent_threads`. Each child row contains a `parent` with the original thread, message, position and agent identity. For example, a Python client can follow the link returned by a post.
+
+```python
+from meshagent.agents import ChannelAgentThread, channel_agent_mention
+
+link = channel_agent_mention(agent.id, agent.name)
+post = await chat.post(thread_id, f"{link} Review the change")
+child, = ChannelAgentThread.from_post(post)
+page = await chat.history(child.thread_id)
+await chat.post(child.thread_id, "Which test would you add?")
+```
+
+The worker starts a temporary agent thread with `store: false`, restores earlier turns in order and disconnects at the end of each turn. Agent responses stream to subscribers of the child thread. The channel keeps the durable conversation and advances the thread offset once per completed response. A normal managed-agent client can also send `store: false` on `StartThread` to keep a conversation private to its connection. Closing that connection discards the temporary state. Channel threads always use durable storage.
+
+## Use the CLI
+
+With the project selected, set `CHANNEL_ID` and `THREAD_ID` to the IDs you want to use. Set `USER_ID` to the ID of a person from the member list. For a room channel add `--room ROOM_NAME` to each command.
+
+```bash
+meshagent channel list
+meshagent channel members "$CHANNEL_ID" --filter Ari --page-size 10 -o json
+meshagent channel thread list "$CHANNEL_ID" --annotations '{"stage":"review"}'
+meshagent channel message post "$CHANNEL_ID" "$THREAD_ID" \
+  --text "Can you check the draft?" --mention "$USER_ID=Ari Lee"
+meshagent channel message post "$CHANNEL_ID" "$THREAD_ID" \
+  --file "Field notes.pdf" --file "Map.png" --text "Here are the survey results."
+meshagent channel message post "$CHANNEL_ID" "$THREAD_ID" \
+  --artifact "artifact://$ARTIFACT_ID/reports/Field%20notes.pdf"
+meshagent channel mentions "$CHANNEL_ID" --after 0
+meshagent channel watch "$CHANNEL_ID" --thread "$THREAD_ID"
+```
+
+Repeat `--file` to upload multiple local files in one artifact. You can combine them with `--artifact` links. A post has up to 32 parts, so a caption or mentions leave room for 31 attachments. For a retry, pass the same UUID with `--idempotency-key` on both attempts and keep the text, files and order unchanged.
+
+Repeat `--artifact` to attach several existing files. Encode each path segment, keeping `/` between folders. Repeat `--mention` for more people. To page through notifications, pass the previous `cursor` to `--after` until it equals `end`. A page of read changes alone can have an empty `mentions` array and still advance the cursor.
+
+Use `channel thread` for read positions and typing, `channel message` for editing and moderation, and `channel sync` for replay and device checkpoints. Shared artifacts use `meshagent artifact` with `--channel`. See the [CLI reference](/reference/meshagent_cli_help) for all options.
+
+## Use the SDKs
+
+The examples use an authenticated API client, a project ID and the ID of a ready channel. Omit the room name for project channels. The clients use the agent MessagePack WebSocket protocol. They return server-assigned message IDs and authors. Keep the accepted message to edit or delete it.
+
+<CodeGroup>
+
+```python Python
+from meshagent.agents import ChannelChatClient
+
+
+async def review(api, project_id, channel_id, room_name=None):
+    async with ChannelChatClient(
+        client=api, project_id=project_id, channel_id=channel_id, room_name=room_name
+    ) as chat:
+        path = await chat.create_thread(
+            "Release review",
+            metadata={"estimate": {"days": 3}},
+            annotations={"area": "web", "stage": "review"},
+        )
+        await chat.post(path, "Is the keyboard navigation ready?")
+        matches = await chat.list_threads(
+            annotations={"stage": "review", "area": "web"},
+            order_by="created_at",
+            direction="asc",
+            limit=25,
+        )
+        for thread in matches.threads:
+            print(thread.name, thread.annotations, thread.metadata)
+
+        await chat.update_thread(path, annotations={"area": "web", "stage": "approved"})
+        return await chat.history(path)
+```
+
+```typescript TypeScript
+import type { Meshagent } from "@meshagent/meshagent";
+import { ChannelChatClient } from "@meshagent/meshagent-agents";
+
+async function review(client: Meshagent, projectId: string, channelId: string, roomName?: string) {
+  const chat = new ChannelChatClient({ client, projectId, channelId, roomName });
+  await chat.start();
+  try {
+    const path = await chat.createThread("Release review", {
+      metadata: { estimate: { days: 3 } },
+      annotations: { area: "web", stage: "review" },
+    });
+    await chat.post(path, "Is the keyboard navigation ready?");
+    const matches = await chat.listThreads({
+      annotations: { stage: "review", area: "web" },
+      orderBy: "created_at",
+      direction: "asc",
+      limit: 25,
+    });
+    for (const thread of matches.threads) {
+      console.log(thread.name, thread.annotations, thread.metadata);
+    }
+    await chat.updateThread(path, { annotations: { area: "web", stage: "approved" } });
+    return await chat.history(path);
+  } finally {
+    await chat.stop();
+  }
+}
+```
+
+```dart Dart
+import 'package:meshagent/meshagent.dart';
+import 'package:meshagent_agents/meshagent_agents.dart';
+
+Future<ChannelHistoryPage> review(
+  Meshagent api,
+  String projectId,
+  String channelId, {
+  String? roomName,
+}) async {
+  final channels = api.channels(projectId: projectId, roomName: roomName);
+  final chat = ChannelChatClient(channels: channels, channelId: channelId);
+  await chat.start();
+  try {
+    final path = await chat.createThread(
+      'Release review',
+      metadata: {'estimate': {'days': 3}},
+      annotations: {'area': 'web', 'stage': 'review'},
+    );
+    await chat.post(path, 'Is the keyboard navigation ready?');
+    final matches = await chat.listThreads(
+      annotations: {'stage': 'review', 'area': 'web'},
+      orderBy: ChannelThreadOrder.createdAt,
+      direction: ChannelSortDirection.asc,
+      limit: 25,
+    );
+    for (final thread in matches.threads) {
+      print([thread.name, thread.annotations, thread.metadata]);
+    }
+    await chat.updateThread(
+      path,
+      annotations: {'area': 'web', 'stage': 'approved'},
+    );
+    return await chat.history(path);
+  } finally {
+    await chat.stop();
+  }
+}
+```
+
+```rust Rust
+use meshagent_agents::{ChannelChatClient, ChannelThreadAttributes};
+use meshagent_api::ChannelClient;
+
+async fn review(channel: &ChannelClient) -> Result<(), Box<dyn std::error::Error>> {
+    let chat = ChannelChatClient::connect(channel).await?;
+    let path = chat.create_thread("Release review", &ChannelThreadAttributes::default()).await?;
+    let message = chat.post(&path, "Is the keyboard navigation ready?", None).await?;
+    println!("{}", message.message_id);
+    chat.close().await?;
+    Ok(())
+}
+```
+
+```csharp .NET
+using Meshagent.Api;
+
+static async Task Review(ChannelClient channel)
+{
+    await using var chat = await channel.Connect();
+    var path = await chat.CreateThread("Release review");
+    var message = await chat.Post(path, "Is the keyboard navigation ready?");
+    Console.WriteLine(message.MessageId);
+}
+```
+
+</CodeGroup>
+
+In Rust, get a channel with `api.channels(project_id, room_name)?.channel(channel_id)`. Use `None` for a project channel and `Some(room_name)` for a room channel. In .NET, use `api.Project(projectId).Channels.Channel(channelId)` or the room client’s `Channels.Channel(channelId)`. Both take a UUID.
+
+For project management use `api.create_channel(project_id=project_id, name="design")` in Python or `api.createChannel({ projectId, name: "design" })` in TypeScript. For a room, use `api.room(project_id=project_id, name=room_name).create_channel("design")` or `api.room({ projectId, name: roomName }).createChannel({ name: "design" })`. In Dart, use `api.channels(projectId: projectId)` or `api.room(projectId: projectId, name: roomName).channels` and call `create(name: 'design')`. If creation returns `ready=false`, wait for `get_channel`, `getChannel` or Dart’s `channels.get(id)` to report readiness before opening the socket.
+
+A listing returns up to 100 threads. Advance the offset by the number of returned rows, since a large page can be shortened to fit the connection. Subscribe with `watch_threads()` or `watchThreads()` to observe changes. Refresh the filtered list after an update, since the thread may move into or out of the result.
+
+To send a file with Python, use the artifact's `reference` helper. It handles spaces, Unicode and reserved characters. Pass the path as it appears in the artifact.
+
+```python
+from meshagent.api.agent_content import AgentFileContent
+
+file = AgentFileContent(
+    type="file", name="Field notes.pdf", url=item.reference("reports/Field notes.pdf")
+)
+await chat.post(path, "Can you review page two?", artifacts=[file])
+```
+
+Opening history subscribes to messages. Edits keep the original message ID and creation time. Deletion hides a message from history and notifies connected subscribers. Its original record may remain in storage until the thread is retired. Fetch older messages by passing the returned `before` cursor back to `history` until it reaches zero. Use `close_thread` or `closeThread` when you leave a thread. The client's `artifacts` property accesses the shared channel library. A link grants no additional access.
+
+## Read state and typing
+
+Thread rows and history expose three values. All positions are exclusive, so a read through position 7 has read offset 8.
+
+| Python | TypeScript and Dart | Meaning |
+| --- | --- | --- |
+| `offset` | `offset` | Next physical position in this thread, including edit and deletion records. |
+| `read_offset` | `readOffset` | The signed-in reader's position, shared across that user's devices. |
+| `has_unread` | `hasUnread` | At least one visible post lies at or beyond the reader's position. An edit or a deletion alone never lights a badge. |
+
+Call `has_unread()` or `hasUnread()` for the channel, or pass a thread path to check one thread. Filter a listing with `unread_only=True` in Python, `{ unreadOnly: true }` in TypeScript or `unreadOnly: true` in Dart. The list's pagination offset counts rows. Use the offset on an individual thread for message synchronization.
+
+Reading history and replaying changes leave read positions alone. Posting advances the author's position through the new post. To acknowledge a visible message, use its original `metadata.position + 1`. Pass the row's current read offset as `previous` to prevent a stale automatic acknowledgement from undoing another device's rewind. Set `unread` to true to rewind to the selected message.
+
+<CodeGroup>
+
+```python Python
+async def set_position(chat, path, message, previous, *, unread=False):
+    position = message.metadata["position"]
+    if unread:
+        return await chat.mark_unread(path, offset=position)
+    return await chat.mark_read(path, offset=position + 1, if_read_offset=previous)
+```
+
+```typescript TypeScript
+import type { ChannelChatClient, TurnStartAccepted } from "@meshagent/meshagent-agents";
+
+async function setPosition(
+  chat: ChannelChatClient, message: TurnStartAccepted, previous: number, unread = false,
+) {
+  const offset = message.metadata.position;
+  if (unread) return chat.markUnread(message.threadId, { offset });
+  return chat.markRead(message.threadId, { offset: offset + 1, ifReadOffset: previous });
+}
+```
+
+```dart Dart
+import 'package:meshagent_agents/meshagent_agents.dart';
+
+Future<ChannelReadState> setPosition(
+  ChannelChatClient chat, TurnStartAccepted message, int previous, {bool unread = false}
+) {
+  final offset = message.metadata['position'] as int;
+  if (unread) return chat.markUnread(message.threadId, offset: offset);
+  return chat.markRead(message.threadId, offset: offset + 1, ifReadOffset: previous);
+}
+```
+
+</CodeGroup>
+
+Omit the offset to mark the entire thread read or unread. The server sends changes only to the same reader's connections. Decode them with `ChannelReadUpdate.from_event`, `channelReadUpdate` or `ChannelReadUpdate.fromEvent`.
+
+While composing, send `set_typing(path, True)` or `setTyping(path, true)` every two to three seconds. Send false when stopping. Other participants receive a name, participant ID, thread path, typing state and expiry. Drop the indicator after the advertised expiry even if a stop event is lost. Decode events with `ChannelTypingEvent.from_event`, `channelTypingEvent` or `ChannelTypingEvent.fromEvent`. Typing is transient and never advances a cursor.
+
+## Resume after a disconnect
+
+The SDKs expose replay operations for applications that maintain their own cache. The shared feed carries changes to threads and their message offsets. The personal feed carries the authenticated user's read changes and mention notifications in a single sequence. The cursor retains its `reads` field name for both kinds of event. Each device can checkpoint those two feeds together. A device checkpoint is independent of the user's read positions and of the messages cached for each thread.
+
+| Operation | Python and Rust | TypeScript and Dart | .NET |
+| --- | --- | --- | --- |
+| Read a page from both feeds | `sync_threads` | `syncThreads` | `SyncThreads` |
+| Save the checkpoint for one device | `save_sync_cursor` | `saveSyncCursor` | `SaveSyncCursor` |
+| Forget that checkpoint | `reset_sync_cursor` | `resetSyncCursor` | `ResetSyncCursor` |
+| Read changes to one thread's messages | `sync_messages` | `syncMessages` | `SyncMessages` |
+
+1. On first use or after losing the cache, load an unfiltered listing. Take its cursor using `ChannelSyncCursor.from_listing(page)`, `channelSyncCursor(page)` or `ChannelSyncCursor.fromListing(page)`. If the shared metadata cursor changes while fetching subsequent list pages, restart the listing to avoid skipping a row that moved. Store the thread rows and the cursor together.
+2. Request the next sync page using the local `after` cursor or a saved device ID. An explicit cursor takes precedence. The page contains up to 16 shared changes and up to 16 personal events across `reads` and `mentions`. Save both personal arrays before advancing `cursor.reads`. For a notification history on first use, start `reads` at zero while keeping the listing's metadata cursor. Upsert `threads` by path. Each row reflects the current state, including the reader's unread flag. Evict every path in `deleted` with its cached messages.
+3. Commit that page locally before calling the save method. Use a different stable device ID for each independent cache. IDs accept 1–128 letters, digits, dots, underscores or hyphens. Saving the same checkpoint twice is safe. A checkpoint cannot move backward without an explicit reset. If restoring an older backup, resume from its local cursor and catch up before saving again.
+4. For each thread, compare its offset to the last **downloaded** position. Pass that local position to the message sync method as `after`. Replace messages by ID and apply `agent_messages` by `response_id`. Each response has its own `position`, the triggering `input_position` and an ordered array of `events`. Remove both post and response IDs in `deleted`. Commit the messages and returned `cursor` together. Repeat until the cursor reaches `end`. Recheck unfinished downloads on every restart even if the catalog is already current.
+5. To switch to live delivery, attach your event listener first and request each page with `watch` enabled. On the last page the server subscribes the connection and returns `watching` set to true. The catalog watch and a particular thread's message watch are separate. Resume again after a disconnect or a cursor gap.
+
+A retryable post takes an optional UUID. Generate it before the first attempt and store it with the pending content. Pass `idempotency_key=key` in Python, `chat.post(path, text, [], { idempotencyKey: key })` in TypeScript or `idempotencyKey: key` in Dart. Reusing the UUID for the same writer, thread and content returns the original post's current visible version. A different body conflicts. A deleted post stays deleted. A retry still requires post access.
+
+Scope local data by endpoint, project, parent, channel and authenticated identity. Handle loss of access explicitly in the application. Local storage, queued sends and conflict handling belong to the integrating client.

@@ -24,6 +24,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `project`: Manage or activate your meshagent projects
 * `service-account`: Manage service accounts for your project
 * `secret`: Manage user and service account secrets
+* `channel`: Manage project and room channels, messages...
 * `media`: Manage project calls, media streams and...
 * `iam`: Manage IAM policies for project resources
 * `sysadmin`: Platform administration; requires sysadmin...
@@ -41,7 +42,7 @@ $ meshagent [OPTIONS] COMMAND [ARGS]...
 * `rooms`: Create, list, and manage rooms in a project
 * `volumes`: Manage durable storage volumes for a room
 * `agent`: Create, list, and manage managed agents in...
-* `artifact`: Manage versioned project, room or agent...
+* `artifact`: Manage versioned project, room, agent or...
 * `files`: Manage room, managed-agent and versioned...
 * `mailbox`: Manage mailboxes for your project
 * `feed`: Manage feeds for your project
@@ -1061,6 +1062,754 @@ $ meshagent secret remove-pull-secret [OPTIONS] SECRET_ID
 
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--subject TEXT`: service account email, id, key, or name  [required]
+* `--help`: Show this message and exit.
+
+## `meshagent channel`
+
+Manage project and room channels, messages and notifications
+
+**Usage**:
+
+```console
+$ meshagent channel [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--install-completion`: Install completion for the current shell.
+* `--show-completion`: Show completion for the current shell, to copy it or customize the installation.
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `agent`: Manage the agents available for channel...
+* `thread`: Create, filter and manage channel threads
+* `message`: Read, post, edit and moderate messages
+* `sync`: Replay changes and manage per-device...
+* `list`: List visible channels in the selected...
+* `members`: List people who can be mentioned in this...
+* `get`: Show properties, readiness and effective...
+* `create`: Create a project or room channel with...
+* `update`: Replace the supplied properties and...
+* `delete`: Delete the channel, including its threads...
+* `has-unread`: Check for unread messages in the channel...
+* `mentions`: Read private mention pointers.
+* `watch`: Stream thread changes, private read...
+
+### `meshagent channel agent`
+
+Manage the agents available for channel mentions
+
+**Usage**:
+
+```console
+$ meshagent channel agent [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `list`: List agents available for mentions.
+* `add`: Allow mentions without granting agent access.
+* `remove`: Stop new agent turns and keep the...
+
+#### `meshagent channel agent list`
+
+List agents available for mentions.
+
+**Usage**:
+
+```console
+$ meshagent channel agent list [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `-o, --output [json|table]`: Output format.  [default: table]
+* `--help`: Show this message and exit.
+
+#### `meshagent channel agent add`
+
+Allow mentions without granting agent access.
+
+**Usage**:
+
+```console
+$ meshagent channel agent add [OPTIONS] CHANNEL_ID AGENT_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `AGENT_ID`: [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel agent remove`
+
+Stop new agent turns and keep the channel&#x27;s conversation history.
+
+**Usage**:
+
+```console
+$ meshagent channel agent remove [OPTIONS] CHANNEL_ID AGENT_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `AGENT_ID`: [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--help`: Show this message and exit.
+
+### `meshagent channel thread`
+
+Create, filter and manage channel threads
+
+**Usage**:
+
+```console
+$ meshagent channel thread [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `list`: Filter on every supplied annotation and...
+* `create`: Start a new thread.
+* `update`: Rename a thread or replace metadata and...
+* `delete`: Delete a thread and all replies, subject...
+* `read-state`: Inspect the thread offset and your private...
+* `mark-read`: Advance your read position without...
+* `mark-unread`: Reset your private read position.
+* `typing`: Send a temporary typing indication and...
+
+#### `meshagent channel thread list`
+
+Filter on every supplied annotation and order by creation or last update.
+
+**Usage**:
+
+```console
+$ meshagent channel thread list [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--annotations TEXT`: JSON object of string annotations.
+* `--order-by [created_at|modified_at]`: [default: modified_at]
+* `--direction [asc|desc]`: [default: desc]
+* `--unread-only`
+* `--parent-thread TEXT`: Filter for children of this thread UUID or path.
+* `--limit INTEGER RANGE`: [default: 100; 1&lt;=x&lt;=100]
+* `--offset INTEGER RANGE`: [default: 0; x&gt;=0]
+* `-o, --output [json|table]`: Output format.  [default: table]
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread create`
+
+Start a new thread. Returns its stable thread path.
+
+**Usage**:
+
+```console
+$ meshagent channel thread create [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--name TEXT`: [required]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--metadata TEXT`: A JSON object. Updates replace this map.
+* `--annotations TEXT`: JSON object of string annotations.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread update`
+
+Rename a thread or replace metadata and annotations, preserving omitted maps.
+
+**Usage**:
+
+```console
+$ meshagent channel thread update [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--name TEXT`
+* `--metadata TEXT`: A JSON object. Updates replace this map.
+* `--annotations TEXT`: JSON object of string annotations.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread delete`
+
+Delete a thread and all replies, subject to channel moderation rules.
+
+**Usage**:
+
+```console
+$ meshagent channel thread delete [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--yes`: Confirm deletion.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread read-state`
+
+Inspect the thread offset and your private read position.
+
+**Usage**:
+
+```console
+$ meshagent channel thread read-state [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread mark-read`
+
+Advance your read position without rewinding it.
+
+**Usage**:
+
+```console
+$ meshagent channel thread mark-read [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--offset INTEGER RANGE`: Exclusive position. Omit to acknowledge the current end.  [x&gt;=0]
+* `--if-read-offset INTEGER RANGE`: Only advance if your read position still matches.  [x&gt;=0]
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread mark-unread`
+
+Reset your private read position.
+
+**Usage**:
+
+```console
+$ meshagent channel thread mark-unread [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--offset INTEGER RANGE`: First position to mark unread.  [default: 0; x&gt;=0]
+* `--help`: Show this message and exit.
+
+#### `meshagent channel thread typing`
+
+Send a temporary typing indication and stop on exit.
+
+**Usage**:
+
+```console
+$ meshagent channel thread typing [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--seconds INTEGER RANGE`: Duration to signal typing on this connection.  [default: 3; x&gt;=1]
+* `--help`: Show this message and exit.
+
+### `meshagent channel message`
+
+Read, post, edit and moderate messages
+
+**Usage**:
+
+```console
+$ meshagent channel message [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `list`: Load a page of visible messages without...
+* `post`: Post text, @mentions, local files or...
+* `edit`: Replace your own message text, retaining...
+* `delete`: Delete your own post, or moderate a post...
+
+#### `meshagent channel message list`
+
+Load a page of visible messages without advancing your read position.
+
+**Usage**:
+
+```console
+$ meshagent channel message list [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--before INTEGER RANGE`: Exclusive history position. Omit for the latest page.  [x&gt;=0]
+* `--help`: Show this message and exit.
+
+#### `meshagent channel message post`
+
+Post text, @mentions, local files or artifact references.
+
+**Usage**:
+
+```console
+$ meshagent channel message post [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--text TEXT`
+* `--mention TEXT`: Append an @mention as USER_ID=NAME. Repeat for several people.
+* `--mention-agent TEXT`: Append an agent mention as AGENT_ID=NAME. Repeat for several agents.
+* `--file FILE`: Upload a local file. Repeat to save multiple files in one artifact.
+* `--artifact TEXT`: Attach an artifact:// reference. Repeat for several files.
+* `--idempotency-key UUID`: Reuse a UUID only for retries of this post.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel message edit`
+
+Replace your own message text, retaining its attachments.
+
+**Usage**:
+
+```console
+$ meshagent channel message edit [OPTIONS] CHANNEL_ID THREAD_ID MESSAGE_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+* `MESSAGE_ID`: Server-assigned message UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--position INTEGER RANGE`: Original position in message metadata.  [x&gt;=0; required]
+* `--text TEXT`: [required]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--revision INTEGER RANGE`: Revision being edited. The original has revision zero.  [default: 0; x&gt;=0]
+* `--mention TEXT`: Append an @mention as USER_ID=NAME. Repeat for several people.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel message delete`
+
+Delete your own post, or moderate a post by another participant.
+
+**Usage**:
+
+```console
+$ meshagent channel message delete [OPTIONS] CHANNEL_ID THREAD_ID MESSAGE_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+* `MESSAGE_ID`: Server-assigned message UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--position INTEGER RANGE`: Original position in message metadata.  [x&gt;=0; required]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--yes`: Confirm deletion.
+* `--help`: Show this message and exit.
+
+### `meshagent channel sync`
+
+Replay changes and manage per-device checkpoints
+
+**Usage**:
+
+```console
+$ meshagent channel sync [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `pull`: Replay shared changes, private reads and...
+* `messages`: Replay current post versions and deleted...
+* `save`: Checkpoint both feeds for this device...
+* `reset`: Forget this device's checkpoint without...
+
+#### `meshagent channel sync pull`
+
+Replay shared changes, private reads and mentions without saving a checkpoint.
+
+**Usage**:
+
+```console
+$ meshagent channel sync pull [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--device-id TEXT`: Start at this device&#x27;s saved cursor.
+* `--after-metadata INTEGER RANGE`: [x&gt;=0]
+* `--after-reads INTEGER RANGE`: [x&gt;=0]
+* `--limit INTEGER RANGE`: Maximum records per feed on each page.  [default: 16; 1&lt;=x&lt;=16]
+* `--watch`: Catch up through the last page, then stream live events as JSON lines.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel sync messages`
+
+Replay current post versions and deleted IDs in a thread.
+
+**Usage**:
+
+```console
+$ meshagent channel sync messages [OPTIONS] CHANNEL_ID THREAD_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+* `THREAD_ID`: Thread UUID or stream://threads/ path.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--after INTEGER RANGE`: Exclusive message cursor from a previous page.  [default: 0; x&gt;=0]
+* `--limit INTEGER RANGE`: Maximum records per feed on each page.  [default: 16; 1&lt;=x&lt;=16]
+* `--watch`: Catch up through the last page, then stream live events as JSON lines.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel sync save`
+
+Checkpoint both feeds for this device after applying a page locally.
+
+**Usage**:
+
+```console
+$ meshagent channel sync save [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--device-id TEXT`: [required]
+* `--metadata INTEGER RANGE`: [x&gt;=0; required]
+* `--reads INTEGER RANGE`: [x&gt;=0; required]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--help`: Show this message and exit.
+
+#### `meshagent channel sync reset`
+
+Forget this device&#x27;s checkpoint without changing read positions.
+
+**Usage**:
+
+```console
+$ meshagent channel sync reset [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--device-id TEXT`: [required]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--help`: Show this message and exit.
+
+### `meshagent channel list`
+
+List visible channels in the selected project or room.
+
+**Usage**:
+
+```console
+$ meshagent channel list [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `-o, --output [json|table]`: Output format.  [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent channel members`
+
+List people who can be mentioned in this channel.
+
+**Usage**:
+
+```console
+$ meshagent channel members [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--filter TEXT`: Match a display name or user ID.
+* `--page-size INTEGER RANGE`: [default: 50; 1&lt;=x&lt;=100]
+* `--continuation-token TEXT`: Next page for the same channel and filter.
+* `-o, --output [json|table]`: Output format.  [default: table]
+* `--help`: Show this message and exit.
+
+### `meshagent channel get`
+
+Show properties, readiness and effective permissions.
+
+**Usage**:
+
+```console
+$ meshagent channel get [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--help`: Show this message and exit.
+
+### `meshagent channel create`
+
+Create a project or room channel with explicit access grants.
+
+**Usage**:
+
+```console
+$ meshagent channel create [OPTIONS]
+```
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--name TEXT`: 1–63 lowercase letters or digits with optional internal hyphens.  [required]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--metadata TEXT`: A JSON object. Updates replace this map.
+* `--annotations TEXT`: JSON object of string annotations.
+* `--help`: Show this message and exit.
+
+### `meshagent channel update`
+
+Replace the supplied properties and preserve omitted ones.
+
+**Usage**:
+
+```console
+$ meshagent channel update [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--name TEXT`: 1–63 lowercase letters or digits with optional internal hyphens.
+* `--metadata TEXT`: A JSON object. Updates replace this map.
+* `--annotations TEXT`: JSON object of string annotations.
+* `--help`: Show this message and exit.
+
+### `meshagent channel delete`
+
+Delete the channel, including its threads and artifacts.
+
+**Usage**:
+
+```console
+$ meshagent channel delete [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--yes`: Confirm deletion.
+* `--help`: Show this message and exit.
+
+### `meshagent channel has-unread`
+
+Check for unread messages in the channel or one thread.
+
+**Usage**:
+
+```console
+$ meshagent channel has-unread [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--thread TEXT`: Limit to one thread.
+* `--help`: Show this message and exit.
+
+### `meshagent channel mentions`
+
+Read private mention pointers. Advance to cursor even on a page containing only reads.
+
+**Usage**:
+
+```console
+$ meshagent channel mentions [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--after INTEGER RANGE`: Your last personal cursor.  [default: 0; x&gt;=0]
+* `--limit INTEGER RANGE`: Maximum records per feed on each page.  [default: 16; 1&lt;=x&lt;=16]
+* `--help`: Show this message and exit.
+
+### `meshagent channel watch`
+
+Stream thread changes, private read updates and mentions as JSON lines.
+
+**Usage**:
+
+```console
+$ meshagent channel watch [OPTIONS] CHANNEL_ID
+```
+
+**Arguments**:
+
+* `CHANNEL_ID`: Channel UUID.  [required]
+
+**Options**:
+
+* `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
+* `--room TEXT`: Parent room name. Omit for project channels.
+* `--thread TEXT`: Also subscribe to live messages and typing in this thread.
+* `--count INTEGER RANGE`: Stop after this many live events.  [x&gt;=1]
 * `--help`: Show this message and exit.
 
 ## `meshagent media`
@@ -3497,6 +4246,7 @@ $ meshagent agent storage exists [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3522,6 +4272,7 @@ $ meshagent agent storage cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3548,6 +4299,7 @@ $ meshagent agent storage sync [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3573,6 +4325,7 @@ $ meshagent agent storage get [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3598,6 +4351,7 @@ $ meshagent agent storage rm [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3623,6 +4377,7 @@ $ meshagent agent storage ls [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3648,6 +4403,7 @@ $ meshagent agent storage presign [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -3778,7 +4534,7 @@ $ meshagent agent use [OPTIONS] [AGENT]
 
 ## `meshagent artifact`
 
-Manage versioned project, room or agent artifacts.
+Manage versioned project, room, agent or channel artifacts.
 
 **Usage**:
 
@@ -3828,7 +4584,8 @@ $ meshagent artifact list [OPTIONS]
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--cursor TEXT`: Continue from the previous page.
 * `-o, --output TEXT`: output format   [default: table]
 * `--help`: Show this message and exit.
@@ -3847,7 +4604,8 @@ $ meshagent artifact create [OPTIONS]
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--name TEXT`: Unique name in this scope  [required]
 * `--title TEXT`
 * `--description TEXT`
@@ -3874,7 +4632,8 @@ $ meshagent artifact get [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ### `meshagent artifact update`
@@ -3895,7 +4654,8 @@ $ meshagent artifact update [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--name TEXT`
 * `--title TEXT`
 * `--description TEXT`
@@ -3922,7 +4682,8 @@ $ meshagent artifact preview [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--path TEXT`
 * `--help`: Show this message and exit.
 
@@ -3944,7 +4705,8 @@ $ meshagent artifact delete [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ### `meshagent artifact branches`
@@ -3965,7 +4727,8 @@ $ meshagent artifact branches [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ### `meshagent artifact branch`
@@ -3987,7 +4750,8 @@ $ meshagent artifact branch [OPTIONS] ARTIFACT_ID NAME
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `--help`: Show this message and exit.
 
@@ -4010,7 +4774,8 @@ $ meshagent artifact delete-branch [OPTIONS] ARTIFACT_ID NAME
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ### `meshagent artifact log`
@@ -4031,7 +4796,8 @@ $ meshagent artifact log [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `--help`: Show this message and exit.
 
@@ -4055,7 +4821,8 @@ $ meshagent artifact diff [OPTIONS] ARTIFACT_ID BEFORE AFTER
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ### `meshagent artifact commit`
@@ -4077,7 +4844,8 @@ $ meshagent artifact commit [OPTIONS] ARTIFACT_ID FILES...
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `-m, --message TEXT`: Commit message  [required]
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `--help`: Show this message and exit.
@@ -4101,7 +4869,8 @@ $ meshagent artifact read [OPTIONS] ARTIFACT_ID PATH
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `-o, --output PATH`
 * `--help`: Show this message and exit.
@@ -4125,7 +4894,8 @@ $ meshagent artifact merge [OPTIONS] ARTIFACT_ID REVISION
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `-m, --message TEXT`: Commit message  [default: Merge revision]
 * `--help`: Show this message and exit.
@@ -4149,7 +4919,8 @@ $ meshagent artifact restore [OPTIONS] ARTIFACT_ID REVISION
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `-m, --message TEXT`
 * `--help`: Show this message and exit.
@@ -4173,7 +4944,8 @@ $ meshagent artifact rollback [OPTIONS] ARTIFACT_ID REVISION
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--branch TEXT`: Select the branch for this operation.  [default: main]
 * `-m, --message TEXT`
 * `--help`: Show this message and exit.
@@ -4196,7 +4968,8 @@ $ meshagent artifact publication [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ### `meshagent artifact publish`
@@ -4218,7 +4991,8 @@ $ meshagent artifact publish [OPTIONS] ARTIFACT_ID REVISION
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--entrypoint TEXT`
 * `--help`: Show this message and exit.
 
@@ -4240,7 +5014,8 @@ $ meshagent artifact unpublish [OPTIONS] ARTIFACT_ID
 
 * `--project-id TEXT`: Project ID. Defaults to the active project outside a 9P mount.
 * `--agent TEXT`: Managed agent name or UUID.
-* `--room TEXT`: Room owner or parent of a room-managed agent.
+* `--channel UUID`: Channel UUID, optionally under --room.
+* `--room TEXT`: Room owner or parent of an agent or channel.
 * `--help`: Show this message and exit.
 
 ## `meshagent files`
@@ -4288,6 +5063,7 @@ $ meshagent files exists [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -4313,6 +5089,7 @@ $ meshagent files cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -4339,6 +5116,7 @@ $ meshagent files sync [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -4364,6 +5142,7 @@ $ meshagent files get [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -4389,6 +5168,7 @@ $ meshagent files rm [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -4414,6 +5194,7 @@ $ meshagent files ls [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -4439,6 +5220,7 @@ $ meshagent files presign [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6748,6 +7530,7 @@ $ meshagent room storage exists [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6773,6 +7556,7 @@ $ meshagent room storage cp [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6799,6 +7583,7 @@ $ meshagent room storage sync [OPTIONS] SOURCE_PATH DEST_PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6824,6 +7609,7 @@ $ meshagent room storage get [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6849,6 +7635,7 @@ $ meshagent room storage rm [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6874,6 +7661,7 @@ $ meshagent room storage ls [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
@@ -6899,6 +7687,7 @@ $ meshagent room storage presign [OPTIONS] PATH
 * `--project-id TEXT`: A MeshAgent project id. If empty, the activated project will be used.  [default: (dynamic)]
 * `--room TEXT`: Room name (defaults to MESHAGENT_ROOM)
 * `--agent TEXT`: Managed agent name
+* `--channel UUID`: Select a channel artifact with --artifact. Use channel:// for remote paths.
 * `--artifact TEXT`: Scope remote paths to this artifact UUID.
 * `--branch TEXT`: Artifact branch. Defaults to main.
 * `--revision TEXT`: Read an immutable artifact revision.
