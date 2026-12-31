@@ -11,6 +11,8 @@ from typer.cli import get_docs_for_click
 from typer.core import MARKUP_MODE_KEY
 
 os.environ.setdefault("MESHAGENT_CLI_BUILD", "1")
+# Publish the public command set even from a feature-enabled checkout.
+os.environ["MESHAGENT_CLI_MACHINES"] = "0"
 
 from meshagent.cli.async_typer import LazyLoadedCommand, LazyTyper, get_command
 from meshagent.cli.cli import app as meshagent_app

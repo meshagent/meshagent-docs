@@ -69,7 +69,6 @@ the site is rebound to another resource. The visitor ID is not itself a credenti
 | `project` | The top-level project boundary. Project roles can grant project-wide create, inventory, manage, billing, LLM proxy, and group-management access. |
 | `room` | A room and its room-scoped APIs, including meetings. |
 | `channel` | A project or room [channel](/project_admin/channels), including its threads and shared artifacts. |
-| `machine` | An individual Machine with its own power, control and administration grants. |
 | `agent` | A managed agent resource. Managed agent resource policies use the generic IAM policy API. The agent run-as identity is configured separately. |
 | `group` | A group and its membership. |
 | `repository` | A project image repository. |
@@ -95,7 +94,7 @@ Policy operations on a `service_account` resource require the caller's effective
 | `member` | Project membership | Lets the subject act as a project member and be targeted by project-member access. |
 | `agent` | Project agent identity | Marks an agent as belonging to the project so it can be targeted by project-agent access. |
 | `service_account` | Project service account identity | Marks a service account as belonging to the project so it can be targeted by project service-account access. |
-| `admin` | Full project administration | Grants administrative project roles, including Machine creation, inventory and management. Cross-scope conversation access requires an explicit thread role. |
+| `admin` | Full project administration | Grants administrative project roles. Cross-scope conversation access requires an explicit thread role. |
 | `developer` | Operational project access | Grants developer access, including inventory/manage access for rooms, agents, repositories, feeds, service inventory, mailbox inventory, route inventory, scheduled task inventory, feed subscription inventory, LLM logger inventory, usage reporting, service account creation/inventory, and participant token creation. |
 | `room_creator` | Room creation | Create rooms. |
 | `channel_creator` | Channel creation | Create project channels. The creator becomes a channel admin. |
@@ -103,9 +102,6 @@ Policy operations on a `service_account` resource require the caller's effective
 | `channel_manager` | Channel management | Manage channel records, deletion and access policies across the project. |
 | `room_inventory` | Room inventory | List and inspect room inventory across the project. |
 | `room_manager` | Room management | Manage rooms across the project. |
-| `machine_creator` | Machine creation | Create Machines. |
-| `machine_inventory` | Machine inventory | View every Machine in the project. |
-| `machine_manager` | Machine management | Manage settings, power, permissions and deletion across Machines. |
 | `thread_inventory` | Conversation inventory | List thread IDs, dates and call metadata across agent scopes in the project. |
 | `thread_reviewer` | Conversation review | Includes thread inventory and read-only access to stored conversations, attachments, transcripts and recordings. |
 | `room_pool_manager` | Room placement | Set, change, or clear `meshagent.room.pool` on rooms the subject can create or manage. |
@@ -281,19 +277,6 @@ Project and room channels have their own IAM policy, keyed by channel UUID. Proj
 
 These roles include viewing. Editing another author's message is never permitted. See [Channels](/project_admin/channels) for examples.
 
-## Machine Roles
-
-Project `developer` alone grants neither Machine management nor Machine inventory. Use the project `machine_inventory` role for read-only access to the list of Machines. Give each person the roles they need on individual Machines.
-
-| Role on one Machine | What it allows |
-| --- | --- |
-| `viewer` | Inspect the Machine. |
-| `user` | Inspect, start and stop the Machine. |
-| `controller` | Inspect and control a running Machine. Starting a stopped Machine also requires permission to start it. |
-| `admin` | Manage and control the Machine, and review or delete its saved desktop recordings. |
-
-Desktop recording defaults to off. A Machine admin or project `machine_manager` can change `record` for future sessions. Management alone grants no desktop control or playback. Treat management as privileged because it allows changes to Machine permissions.
-
 ## Group Roles
 
 | Role | Controls | What it allows |
@@ -339,8 +322,7 @@ OAuth scopes are token scopes, not OpenFGA resource roles. MeshAgent accepts the
 | Project and room boundary | `project/*`, `room/*` |
 | Users | `users:create`, `users:read`, `users:update`, `users:delete` |
 | Projects | `projects:read`, `projects:update`, `projects:iam.read`, `projects:iam.write`, `projects:billing.read`, `projects:billing.write` |
-| WebRTC calls and archives | `media:call`. Project calls require membership and an invitation to join. Room meetings use room grants. Agent calls follow thread access. Machine calls require Machine control. |
-| Machines | `machines:create`, `machines:read`, `machines:update`, `machines:delete`, `machines:start`, `machines:stop`, `machines:control` |
+| WebRTC calls and archives | `media:call`. Project calls require membership and an invitation to join. Room meetings use room grants. Agent calls follow thread access. |
 | Channels | `channels:create`, `channels:read`, `channels:update`, `channels:delete`, `channels:post`, `channels:edit_own`, `channels:delete_own`, `channels:moderate` |
 | Rooms | `rooms:create`, `rooms:read`, `rooms:connect`, `rooms:update`, `rooms:delete` |
 | Managed agents | `agents:create`, `agents:read`, `agents:update`, `agents:delete`, `agents:run`, `agents:sessions.read` |
@@ -375,10 +357,6 @@ Effective permissions are the checks MeshAgent evaluates after combining direct 
 | `agent.accessible` | Managed agents | `list`, `agent.can_use`, `agent.can_access_files` or `thread_inventory` | Whether the agent is visible or otherwise accessible to the subject. |
 | `agent.can_inventory` | Managed agents | Project `agent_inventory` | Whether the subject can inspect agent inventory. |
 | `agent.can_manage` | Managed agents | Agent `admin` or project `agent_manager` | Whether the subject can manage the agent. |
-| `machine.can_view` | Machines | Machine `viewer`, power or control access, or project `machine_inventory` | Inspect Machine details. |
-| `machine.can_start`, `machine.can_stop` | Machines | Machine `user` or `machine.can_manage` | Start or stop the Machine. |
-| `machine.can_control` | Machines | Machine `controller` or Machine `admin` | Connect to the desktop or terminal. |
-| `machine.can_manage` | Machines | Machine `admin` or project `machine_manager` | Manage settings and permissions or delete the Machine. |
 | `repository.can_use` | Repositories | `viewer`, `operator`, `developer`, or `admin` on the repository | Whether the subject can use the repository. |
 | `repository.accessible` | Repositories | `list` or `repository.can_use` | Whether the repository is visible or otherwise accessible to the subject. |
 | `repository.can_inventory` | Repositories | Project `repository_inventory` | Whether the subject can inspect repository inventory. |
