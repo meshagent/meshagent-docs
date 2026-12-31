@@ -17,7 +17,7 @@ A call without media peers expires after **45 seconds**, even if a dashboard is 
 
 ## Select a parent
 
-The base is `/accounts/projects/{project_id}/media`. Append one of the paths below before `/calls`, `/identity` or `/streams`. Use the same parent for every request about that call or stream. Room, agent and Machine endpoints check access on the selected resource. A direct grant works even for an account outside the project membership list. The service resolves names to stable IDs. A new resource with a reused name has its own history.
+The base is `/accounts/projects/{project_id}/media`. Append one of the paths below before `/calls`, `/identity` or `/streams`. Use the same parent for every request about that call or stream. Room and agent endpoints check access on the selected resource. A direct grant works even for an account outside the project membership list. The service resolves names to stable IDs. A new resource with a reused name has its own history.
 
 | Scope | Path after the base | Additional IAM checks |
 | --- | --- | --- |
@@ -25,9 +25,8 @@ The base is `/accounts/projects/{project_id}/media`. Append one of the paths bel
 | Room | `/rooms/{room}` | Effective `calls` participant grant |
 | Project agent | `/agents/{agent}` | Agent use and thread scope, or a read-only archive grant |
 | Room agent | `/rooms/{room}/agents/{agent}` | Room and agent use with the same scope as chat, or a read-only archive grant |
-| Machine | `/machines/{machine_id}` | Machine controller or admin. Only machine admins can review desktop recordings |
 
-Room and agent selectors accept a name or ID. Machines require an ID. A machine invitation call has its own grants. A desktop recording follows the machine’s settings. Every parent exposes `calls` and `streams` in the SDKs.
+For rooms and agents, use [an explicit name or ID](/project_admin/projects#address-a-resource-by-name-or-id) such as `name:design` or `id:<uuid>` to avoid ambiguity. Each parent exposes `calls` and `streams` in the SDKs.
 
 | SDK | Select a room agent |
 | --- | --- |
@@ -74,13 +73,9 @@ meshagent media thread-archive list --agent helper
 meshagent media thread-archive read "$THREAD_ID" --agent helper
 ```
 
-### Machine desktops
-
-Machines have independent IAM grants. Project `machine_inventory` gives visibility across machines. Grant `controller` or `admin` on the machine for desktop access. Machine management alone does not authorize a desktop connection. Desktop recording defaults to off. Enabling `record` starts a recording for each new desktop session. The recording captures the display. Only a machine admin can read or delete it. A later setting change affects new sessions.
-
 ### Delegate permission on an invitation call
 
-For project and machine invitation calls, the creator controls call permissions. Send `POST /calls/{call_id}/grants` with `{"participant_id":"…","roles":["transcriber","subscribe_media"]}`. This replaces the target's roles for this call. Send an empty list to revoke them. The parent IAM checks still apply. A grant alone does not add a media seat.
+For project invitation calls, the creator controls call permissions. Send `POST /calls/{call_id}/grants` with `{"participant_id":"…","roles":["transcriber","subscribe_media"]}`. This replaces the target's roles for this call. Send an empty list to revoke them. The parent IAM checks still apply. A grant alone does not add a media seat.
 
 | Call role | Access |
 | --- | --- |
@@ -177,7 +172,7 @@ meshagent media leave "$CALL_ID" "$SESSION_ID"
 
 Layer preferences are in roster order, including the ignored self slot. Use `auto`, `low`, `medium`, `high`, or `off`. The worker may fall back when a layer is unavailable or packet loss rises. To set preferences over HTTP, send `{"layers":["off","high"]}` to `POST /calls/{call_id}/sessions/{session_id}/layers`.
 
-Use `DELETE /calls/{call_id}/sessions/{session_id}` to leave your seat, or `DELETE /calls/{call_id}` as creator to end the call. Stop local capture tracks when leaving. Machine desktops have separate permissions and controls.
+Use `DELETE /calls/{call_id}/sessions/{session_id}` to leave your seat, or `DELETE /calls/{call_id}` as creator to end the call. Stop local capture tracks when leaving.
 
 ## Record and transcribe
 
@@ -220,7 +215,7 @@ Use `calls.record(callId, { source: "server" })` to start recording separately. 
 | `DELETE /streams/{stream_id}` | Owner removes the stream. Stop a server producer first |
 | `DELETE /calls/{call_id}/history` | Creator removes an ended call and its grants. Returns 409 while the call is active or has streams |
 
-The default source is `client`. Use a client producer to import existing material, including after the call ends. Only the producer that created the stream can append to it. The server derives `producer_id` and `source` from the authenticated producer and stream. It never accepts appends to server or provider streams. An invitation call creator can close any producer. In meetings a moderator or the authorized producer can stop it. Automatic agent and desktop capture ends with the session.
+The default source is `client`. Use a client producer to import existing material, including after the call ends. Only the producer that created the stream can append to it. The server derives `producer_id` and `source` from the authenticated producer and stream. It never accepts appends to server or provider streams. An invitation call creator can close any producer. In meetings a moderator or the authorized producer can stop it. Automatic agent capture ends with the session.
 
 On an invitation call the SDK requests a short-lived project voice credential for server recognition. Room meetings use the room grant described above. Use `provider` to save native captions from an AI participant instead. Provider captions depend on the events available for that model and your transcription permissions. A mixed input can have a null participant ID. On a group call, use server transcription for per-participant attribution.
 
@@ -285,4 +280,4 @@ meshagent media stream close "$STREAM_ID" --room demo
 
 With project usage permission, run `meshagent media usage -o json` for the previous 24 hours. Use `--start` and `--end` with timezone-aware timestamps for a window of up to 93 days. The endpoint is `GET /accounts/projects/{project_id}/webrtc-usage?start=…&end=…`.
 
-Voice and video count each connected participant once, including AI peers. The optional `call_owners` breakdown groups calls by resource type and stable ID. Totals include all resources even when the breakdown is limited to the 256 busiest. Divide `connected_seconds` by 60 for participant minutes. Display time measures Machine viewers separately. Uploads count bytes received by the media worker and downloads count bytes sent. Relayed traffic counts once. Reports can lag behind the call. Check the returned `warnings` before using the totals.
+Voice and video count each connected participant once, including AI peers. The optional `call_owners` breakdown groups calls by resource type and stable ID. Totals include all resources even when the breakdown is limited to the 256 busiest. Divide `connected_seconds` by 60 for participant minutes. Uploads count bytes received by the media worker and downloads count bytes sent. Relayed traffic counts once. Reports can lag behind the call. Check the returned `warnings` before using the totals.
