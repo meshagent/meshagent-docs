@@ -8,9 +8,26 @@ managed runtime. Their configuration selects models, instructions, tools, and
 optional service-account credentials. You do not need to host a separate tool
 server for an embedded Python tool.
 
+## Choose who can see history
+
+When you create a project or room agent, these are the defaults.
+
+```yaml
+thread_isolation: participant
+store: true
+record: false
+```
+
+- **Participant** gives each authenticated participant a separate history and artifact library. Keys for the same service account share its scope. If you issue every request as one service account, all those requests use the same scope.
+- Set `thread_isolation: global` to let people who can use the agent share that history and library. Updating an existing agent without the field keeps its current setting. Older shared agents stay shared. Switching modes changes the active scope. It does not copy existing conversations between scopes.
+- Set `store: false` for temporary conversations. With storage enabled, provider captions from agent calls become part of the thread. Set `record: true` to also keep call audio and video. Recording requires storage. Let participants know what is captured before starting.
+- Use `thread_inventory` to list metadata across participants. Reserve `thread_reviewer` for people who need access to messages, attachments, transcripts and recordings. See [archive access](../rest_api/project_calls#agent-sessions-and-thread-review).
+
+A [channel mention](../project_admin/channels) creates a child thread in the channel. Its history and generated artifacts belong to the channel. The relay starts a temporary agent thread and supplies the relevant prior messages on later turns. Channel members with view access can read the result, even if the agent normally isolates individual conversations.
+
 ## Chat and turn lifecycle
 
-MeshAgent Chat lists project agents. **New agent** requires the project's `agent_creator` permission. By default, new Chat agents have private threads, artifacts, image generation, web search and web fetch. **Customize** lets you select capabilities and add models from multiple providers. The first model is the default. Enable **Shared threads** to share conversations and artifacts with everyone who can use that agent. Editors can open **Agent settings**, **Skills** and **Permissions** from the agent menu.
+[MeshAgent Chat](../interfaces/meshagent_chat) lists project agents. **New agent** requires the project's `agent_creator` permission. By default, new Chat agents have private threads, artifacts, image generation, web search and web fetch. **Customize** lets you select capabilities and add models from multiple providers. The first model is the default. Enable **Shared threads** to share conversations and artifacts with everyone who can use that agent. Editors can open **Agent settings**, **Skills** and **Permissions** from the agent menu.
 
 When `instructions` is absent or blank, the managed runtime asks the model for short updates during longer tasks. Custom instructions take precedence. Chat shows the latest commentary above the conversation’s tool activity while work is in progress. Expand it to read earlier updates and see the tools used. Providers that omit the commentary phase may send updates as ordinary messages.
 

@@ -1,0 +1,72 @@
+---
+title: Usage and storage reports
+description: Trace storage to a room, channel or artifact, filter model usage and costs, and check call minutes and bandwidth.
+---
+
+import ChannelStorage from "/snippets/examples/python/rest_api/channel_storage.mdx"
+
+Open [MeshAgent Accounts](https://accounts.meshagent.com) and choose the project. The project menu offers three ways to investigate usage.
+
+| Question | Where to look | Project role |
+| --- | --- | --- |
+| Which room, channel or artifact is using space or moving data? | **Storage** | `usage_reporter` |
+| Which model, app or managed agent used tokens? Who was charged? | **Usage reports** → **Language models** | `usage_reporter` for tokens, `billing_manager` for costs |
+| What did the project spend across all services? | **Usage reports** → **All services** | `billing_manager` |
+| How many participant minutes and bytes did calls use? | **WebRTC** | `usage_reporter` |
+
+Roles are checked independently. A room manager or channel admin needs project reporting access to see these totals. Reporting access alone gives no permission to open a conversation, recording or file. See [project roles](/project_admin/iam_roles_and_permissions).
+
+## Find what is taking up space
+
+1. Open **Storage** and choose a date range. Both dates are included, in UTC. Start in **Rooms** and sort by **Stored** to find the largest rooms. Sort by **Written** to investigate a spike in uploads.
+2. Choose a room to see its **Storage types**. This separates files, datasets, databases, thread data, artifacts, agent data, and call recordings and transcripts. Custom paths can appear under **Other storage**.
+3. For **Thread data**, choose **By channel** or **By agent** when available. For **Artifacts**, select the row to compare repositories. You can also open **Channels**, **Managed agents** or **Artifacts** directly and filter by room. Choose **Project only** to exclude room resources.
+4. Select a channel or artifact to see its daily history. Use search to narrow the list and download the matching rows as a TSV. The export includes exact byte counts and resource keys across all matching pages.
+
+When two resources have the same name, check the parent and ID. Accounts looks up names with your existing directory and library permissions. You may see an ID for a deleted resource or one you cannot inspect.
+
+### Read the totals
+
+**Stored** and **Objects** describe the latest complete inventory in the selected period. Check the measurement time. A dash means that the report has no measurement for that period. A completed empty inventory is a measured zero. A new upload or deletion can take until the next collection to appear.
+
+**Read**, **Written** and request counts add up over the period. Traffic logs can arrive later. Older entries may identify only the owner and appear under **Earlier traffic without a breakdown**. The **Overview** ranks owners by traffic and shows daily storage usage and operations. Billing managers can also see estimated costs. Use [billing activity](./billing) to check posted charges.
+
+A 20 MiB artifact in a room channel contributes to the artifact, its channel and its room. Adding those three views counts the same storage three times. Repository history and stream data can make the stored size larger than a download of the current files.
+
+Inventory covers live objects in managed project storage where collection is enabled. It excludes external mounts, noncurrent object versions and soft-deleted objects. The collector lists object names and sizes without downloading file contents. Reports contain resource identifiers and categories, with no file paths or message bodies.
+
+## Investigate model usage
+
+In **Usage reports**, choose **Language models**, a grouping and the dates. Switch between **Cost** and **Tokens** if you have both roles. The grouping and compatible filters carry over.
+
+- Choose a provider to narrow the model and usage type choices. Choose a managed agent to narrow the list of participants. Searchable choices come from the selected period. If a choice is missing, widen the dates or enter the exact value.
+- Select a row for its breakdown. For example, open a managed agent to see the providers, models and usage types behind its total. Use **Charged principal** for the quota subject and **Origin** for the caller. The person talking to an agent may differ from the principal charged.
+- Search and sort the results, download a TSV or save it to a room where you can write files. The report URL preserves the selected filters. Anyone opening it needs their own access.
+
+Use **Activity** for time spent by rooms, agents and participants. For voice and video, use the separate **WebRTC** report.
+
+## Check call usage
+
+Two people connected for five minutes use ten participant minutes. A connected AI participant contributes time too. **Uploaded** measures bytes received by the media worker. **Downloaded** measures bytes sent by the worker. A TURN relay does not double the reported bytes.
+
+Check **Calls by resource** for a breakdown by parent. Project totals include all calls even when the breakdown is limited to the busiest 256 resources. Recent activity can take a few minutes to appear. The [calls API](/rest_api/project_calls#report-usage) and `meshagent media usage` expose the same measurements. Operators can investigate connection failures, packet loss, relay coverage and worker capacity in the Sysadmin **WebRTC health** and **WebRTC transport** reports.
+
+## Query storage with the SDK
+
+For example, set `MESHAGENT_API_KEY` to a service account key with project usage access. Set `MESHAGENT_PROJECT_ID` and `MESHAGENT_CHANNEL_ID` to the UUIDs of the project and channel. This Python example finds the latest complete inventory from the last seven days. Each listed artifact is already included in the channel total.
+
+<ChannelStorage />
+
+The REST endpoint is `GET /accounts/projects/{project_id}/usage`. Use `get_usage` in Python, `getUsage` in TypeScript or Dart, or `GetUsage` in .NET to return the response's `usage` array. Supply `start` (inclusive) and `end` (exclusive) as timestamps with a time zone.
+
+| `report` | What each row measures |
+| --- | --- |
+| `storage_inventory` | `usage.stored_bytes` and `usage.object_count` at the latest complete measurement (`measured_at`) |
+| `storage_traffic_by_resource` | `usage.read_bytes`, `usage.write_bytes`, `usage.read_requests` and `usage.write_requests` summed over the period |
+| `storage_traffic_by_owner` | Transfer totals grouped by `owner_type` and `owner_name` |
+| `storage_usage` | Storage consumption, operations and traffic for the project |
+| `storage_costs` | Estimated storage and operation costs, requiring `billing_manager` |
+
+For the first two reports, pass `annotations` as a JSON object of strings, URL-encoded for REST. Use the prefix `meshagent.io/storage.` with `room_id`, `room_name`, `channel_id`, `agent_id`, `artifact_id` or `category`. For example, `{"meshagent.io/storage.category":"artifacts"}` selects repository data. Use the fields recorded on the row. A historic row identified only by a name will not match an ID filter.
+
+Omit `interval` for the whole range or use `interval=day` for a series with `period_start`. Inventory selects a complete project measurement **before** filtering. If a channel was deleted, the report will not substitute an older observation just because that channel was present then. To distinguish a missing channel from a missing measurement, query the project without filters and check `measured_at`.

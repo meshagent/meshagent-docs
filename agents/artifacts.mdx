@@ -108,11 +108,19 @@ For an agent with participant isolation, each participant has a separate library
 
 OAuth requires `agents:run`, scope for the room when applicable, and the corresponding Files permissions for direct edits or `agents:update` for administration. A chat participant can also request the actions you enable in the agent's toolkit. For directly owned room artifacts, room administrators can manage the repository. Other room users need recursive list and read permissions at the room root, plus applicable file permissions to edit. Direct project artifacts require project administration.
 
-Deleting an artifact revokes access to the repository and its routes. The cleanup controller reclaims storage asynchronously. Deleting the owning agent, room or project also retires its artifacts.
+Deleting an artifact revokes access to the repository and its routes. The cleanup controller reclaims storage asynchronously. Deleting the owning channel, agent, room or project also retires its artifacts.
+
+To find a large repository, open [Storage in Accounts](/project_admin/usage_reports#find-what-is-taking-up-space) and choose **Artifacts**. Filter by room, managed agent or channel, then select a repository to see its daily size, object count, reads and writes. Stored bytes include the repository's history.
 
 ## Use the CLI
 
-With a project selected, choose an owner using `--agent`, `--room`, both for a room agent, or neither for the project. Create the repository and use its returned `id` as `ARTIFACT`.
+Use `--room` for a room library, `--agent` for an agent, or `--channel` for a channel. Include `--room` with the agent or channel when it belongs to that room. Omit all three for project artifacts. For example, list the artifacts of a channel named `design` in the room named `engineering`.
+
+```bash
+meshagent artifact list --room name:engineering --channel name:design
+```
+
+For a managed agent, create the repository and use its returned `id` as `ARTIFACT`.
 
 ```bash
 meshagent artifact create --room todos --agent assistant \

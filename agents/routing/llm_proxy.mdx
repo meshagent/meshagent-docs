@@ -36,6 +36,10 @@ This is the same route used by `meshagent ask` and the [MeshAgent Codex and Clau
 
 Provider paths must identify the endpoint directly. The proxies reject dot segments, backslashes, ambiguous encoded separators, control characters, and nested percent encodings. Ordinary dotted model names and percent-encoded spaces or Unicode remain supported. Provider base URLs may include a mount path and `/v1`.
 
+### Claude 5.6
+
+For Anthropic Messages, set `model` to `claude-opus-5-6` or `claude-sonnet-5-6`. MeshAgent accounts for each model separately, including cache reads and writes. Of these two models, only Opus supports fast-mode pricing in the proxy. To compare their usage, select **Anthropic** and then the model in [usage reports](../../project_admin/usage_reports).
+
 ### Provider form defaults
 
 Multipart and URL-encoded provider requests must resolve to exactly one UTF-8 `model` field. OpenAI image edits (`/openai/v1/images/edits`) may omit the field: MeshAgent inserts `gpt-image-2.5-sunburst`, the [documented image-edit default](https://developers.openai.com/api/reference/resources/images/methods/edit), before checking the token's model grant, project policy, availability, and billing. The default is pinned in MeshAgent rather than left implicit at the upstream provider. An explicitly supplied model is used as supplied and must pass the same checks.
@@ -185,7 +189,7 @@ Service containers using `container.template: agent` receive the standard provid
 - Values explicitly set in `container.environment` override these defaults.
 - `container.template: none` disables all template-provided values. In that case, configure the URLs and credentials yourself.
 
-With `container.run_as`, the provider keys contain the service account's project-bound runtime credential. The account needs the project's **LLM Proxy User** role. Omitted scopes or `scopes: "*"` enable the operations allowed by the account's project permissions. When specifying a limited list, include `llm:invoke`. Provider clients can use the injected keys and URLs directly. [Deploy Services](../../services/deployment/deploy_services#containertemplate)
+With `container.run_as`, the provider keys contain the service account's project-bound runtime credential. The account needs the project's **LLM Proxy User** role. Omitted scopes or `scopes: "*"` enable the operations allowed by the account's project permissions. When specifying a limited list, include `llm:invoke`. Provider clients can use the injected keys and URLs directly. [Deploy Services](../../services/deployment/deploy_services#container)
 
 ## Configure models, apps, and quotas
 

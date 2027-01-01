@@ -15,17 +15,19 @@ With [MeshAgent Studio](https://studio.meshagent.com) you can:
 
 ## Project selector and account menu
 
-MeshAgent Studio opens to an active project. Use the dropdown in the upper-left corner to switch between projects you belong to or create a new one. Use the menu in the upper-right corner to sign out. Admins may also see an **Account management** entry that opens [MeshAgent Accounts](./accounts).
+Choose the project name in the sidebar to **Switch project**. Search by name or key in a long list. On a small screen, open the navigation drawer first. The profile menu includes sign-out and, for project owners and admins, **Account management** in [Accounts](./accounts).
 
 ## Project navigation
 
-The main project sidebar and available actions depend on your project role:
-- **Everyone**: **Rooms**, [**Feeds**](../project_admin/feeds), [**LLM Proxy**](../agents/routing/llm_proxy)
-- **Developers and Admins**: [**Sessions**](../room_api/sessions), **Registries**, [**Routes**](../project_admin/routes), [**Scheduled Tasks**](../project_admin/scheduled_tasks), [**Mailboxes**](../project_admin/mailboxes), [**System Services**](../services/deployment/deploy_services)
-- **Admins and focused project roles**: create and management actions for services, routes, scheduled tasks, mailboxes, and [**OAuth Clients**](../project_admin/oauth)
-- **Admins only**: [**API Keys**](../project_admin/api_keys), [**Integrations**](../project_admin/integrations)
+Studio opens a project on **Agents**. Navigation follows your effective roles. You may be able to open a resource by link without having permission to list every resource, create a new one, or update its settings.
 
-Some project pages are opened contextually instead of living in the permanent sidebar. For example, Studio links to **Billing** when a project is out of credits or after checkout flows.
+### Agents
+
+Open [Agents](../agents/managed_agents) to start a conversation, create a project agent or edit an agent you manage. For a room agent, open the room’s actions under **Rooms** and choose **Agents**. Use the agent menu for settings, skills and permissions. **Open thread archive** lets authorized reviewers inspect threads across participant scopes. [Archive roles](../rest_api/project_calls#agent-sessions-and-thread-review) are separate from permission to chat.
+
+### Channels
+
+Choose [Channels](../project_admin/channels) for a project channel or open a room’s actions and choose **Channels** for a room channel. Open a thread to post, attach files or mention a member. Mentioning a channel agent opens a child conversation and makes the agent’s model and reasoning controls available. The reply and its artifacts stay with the channel.
 
 ## Rooms
 Use rooms to isolate agent runtime environments. Rooms are secure environments where humans and agents can collaborate and share context. Rooms can have their own services, scheduled tasks, routes, mailboxes, and feed subscriptions.
@@ -45,38 +47,19 @@ From the **Sessions** page you can:
 - Open a session to inspect **Logs**, **Traces**, and **Metrics**
 - Stop an active session from the row menu
 
-## Room Workspace (inside a Room)
-From both **Rooms** and **Sessions** you can open the **Room Workspace**. This is where you develop, test, and debug agents and tools. Opening a room starts or joins a live session. Room-scoped services remain available to the room beyond any single session.
+## Room workspace
 
-### Layout
-- **File Browser (left)**: Browse room files. Depending on your permissions, you can create folders and text files, upload and download files, and remove files.
-- **File Previews (center)**: Open documents, code, tables, markdown notes, memory viewers, and other room resources in tabs.
-- **Messaging (right)**: Chat with human and agent participants in the room.
-- **Developer Console (bottom)**: Live debugging tabs for **Logs**, **Traces**, **Metrics**, **Images**, **Containers**, **Services**, and **Terminal**.
+Open a room from **Rooms** or **Sessions** to join its live session. Use the room sidebar to open resources in tabs. What you can do in each tab depends on the room’s participant grants.
 
-The container-related tabs serve different jobs:
-- **Images** shows images already pulled or built for the room runtime.
-- **Containers** shows running and stopped room containers, along with logs and runtime actions.
-
-### Room Menu (upper left)
-- **Leave Room**: Exit the room and return to the project view
-- **Call Agent**: Invoke a room-connected agent directly
-- **Toolkits**: View available tools and toolkits in the room and invoke them directly
-- **Queues**: View room queues and the number of messages in each queue
-- **Dataset**: Open the room dataset and work with tables
-- **Memory**: Open room memory viewers
-- **Room Services**: View, add, remove, and update services tied to this room
-- **Scheduled Tasks**: Manage tasks that enqueue work on a schedule
-- **Mailboxes**: Manage mailboxes that route into this room
-- **Feeds**: Manage visible feeds and storage subscriptions for this room
-- **Routes**: Manage domains that route to room service ports or serve room content
-- **Keychain**: Review and manage user-owned credentials as the new secret workflows roll out
-- **View Toggles**: Show/hide File Browser, File Previews, Messaging, and Developer Console
+- **Calls** opens the [meeting lobby](./meshagent_chat#make-a-call). Check devices, start or join a meeting, and use the room header to return to the active call while working in other tabs. The separate **Meeting** tool uses the LiveKit integration.
+- **Files** opens the room’s shared files and previews. Agent and channel artifact libraries have their own access rules.
+- **Participants**, **Agents**, **Toolkits** and **Queues** help you inspect who is connected and interact with running services.
+- Use the data tools for datasets, SQLite, memory, mounts, storage connections and volumes. Use automation tools for services, schedules, mailboxes and feeds.
+- Open the developer console to inspect telemetry and work with images, containers, services or a terminal.
 
 ## API Keys
-Issue and rotate project-scoped credentials used by automations, CI, and services that call MeshAgent APIs. See [API Keys](../project_admin/api_keys) for the full reference. You can:
-- Create, relabel, and revoke keys
-- Track when a key was created for audit and rotation
+
+Project admins can open [Accounts](./accounts) to manage [API keys](../project_admin/api_keys). Create a credential for the service account your automation uses. Revoke unused credentials and review the account’s permissions regularly.
 
 ## System Services
 Services turn your agents, toolkits, or connectors into reusable building blocks. Project-wide services are managed from the **System Services** page. Room-scoped services are managed on the room itself, either from the room list or from inside the **Room Workspace**. For deployment flows and service packaging, see [Service YAML](../services/deployment/deploy_services).
@@ -89,15 +72,8 @@ From **System Services** you can:
 Service inspection is available to users with service inventory access. Creating services requires the project `service_creator` role, and updating or deleting services requires `service_manager`.
 
 ## Integrations
-Bring your own model routing and observability settings. See [Integrations](../project_admin/integrations) for the full configuration reference:
 
-**LLM provider settings**
-- Use MeshAgent-managed routing by default, or configure your own provider credentials and base URLs for providers such as OpenAI and Anthropic.
-- Services, coding agents, and compatible SDK clients can use [MeshAgent LLM Proxy](../agents/routing/llm_proxy) to route requests through those project settings.
-
-**Telemetry (OTEL)**
-- Export room/runtime metrics and traces by providing an OTEL endpoint and optional bearer token.
-- Optionally configure an OTEL filter endpoint before MeshAgent processes and forwards telemetry.
+Use [Accounts](./accounts) to configure [integrations](../project_admin/integrations), including provider credentials and OpenTelemetry export. In Studio, inspect sessions to see how services behave with those settings.
 
 ## LLM Proxy
 Open [**LLM Proxy**](../agents/routing/llm_proxy) from the project navigation when you want the project's provider-compatible base URLs or want to inspect routed usage for your own account.
@@ -108,9 +84,8 @@ From this page you can:
 - open the main LLM Proxy docs from the built-in **Read docs** link
 
 ## OAuth
-Create OAuth2/OIDC clients to enable MeshAgent to sign in for your apps. A client is used to identify a single app to MeshAgent's OAuth servers. OAuth client actions require the project OAuth client inventory, creator, or manager roles. See [OAuth Clients](../project_admin/oauth) for the full setup flow.
-- Register a client with redirect URIs, scopes, grant types, and response types.
-- Create, edit, and delete clients from the project.
+
+Manage [OAuth clients](../project_admin/oauth) in Accounts. Links from older Studio bookmarks open the corresponding page for the selected project.
 
 ## Routes
 Use **Routes** to map project or room traffic to the right room. See [Routes](../project_admin/routes) for the full route model and setup details. From this page you can inspect routes, and users with route creator or manager access can create, edit, refresh, and delete routes, including domains that target service ports or content in room storage.

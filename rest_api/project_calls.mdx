@@ -5,6 +5,8 @@ description: Set up WebRTC audio and video, watch participant state, and moderat
 
 Use a project call for two to eight people or services. Media flows through the WebRTC worker. A dashboard or bot can use a WebSocket alone to follow the call and, when granted moderator access, moderate it. A media peer can use its own WebRTC data channel for the same controls. Either connection can work independently.
 
+For the app workflow, see [Calls in MeshAgent Chat](../interfaces/meshagent_chat#make-a-call) or [meetings in Studio](../interfaces/meshagent_studio#room-workspace).
+
 ## Invite participants
 
 Send requests to the project API base `/accounts/projects/{project_id}/media`. For these project invitations, each participant needs project membership and an account bearer credential. A project API key acts as its service account. OAuth access tokens need `media:call`. User tokens also need `project/{project_id}` or `project/*`. If you added the scope to an OAuth registration, authorize again to receive it. The router checks the authenticated account and current grants for the selected parent. Media uses a separate endpoint from LiveKit.
@@ -170,6 +172,12 @@ meshagent media layers "$CALL_ID" "$SESSION_ID" off high
 meshagent media leave "$CALL_ID" "$SESSION_ID"
 ```
 
+### Relays and simulcast
+
+On deployments with TURN, the service issues credentials after admitting the participant. The credentials last 24 hours and restrict traffic to the assigned worker. The relay offers TURN over UDP and TURN over TLS over TCP on port 443. Use the URLs, username and credential returned for this session. Keep them out of logs and client bundles. They cannot authorize joining the call or changing its controls.
+
+A publisher can send a single VP8 stream or offer two or three simulcast encodings on the same video transceiver. List the send RIDs in increasing quality order, for example `q`, `h`, `f`. The worker selects a layer for each viewer independently. A gallery can request a low layer for thumbnails and a high layer for the pinned participant.
+
 Layer preferences are in roster order, including the ignored self slot. Use `auto`, `low`, `medium`, `high`, or `off`. The worker may fall back when a layer is unavailable or packet loss rises. To set preferences over HTTP, send `{"layers":["off","high"]}` to `POST /calls/{call_id}/sessions/{session_id}/layers`.
 
 Use `DELETE /calls/{call_id}/sessions/{session_id}` to leave your seat, or `DELETE /calls/{call_id}` as creator to end the call. Stop local capture tracks when leaving.
@@ -278,6 +286,6 @@ meshagent media stream close "$STREAM_ID" --room demo
 
 ## Report usage
 
-With project usage permission, run `meshagent media usage -o json` for the previous 24 hours. Use `--start` and `--end` with timezone-aware timestamps for a window of up to 93 days. The endpoint is `GET /accounts/projects/{project_id}/webrtc-usage?start=…&end=…`.
+Open [WebRTC in Accounts](/project_admin/usage_reports#check-call-usage) for charts and a breakdown by resource. With project `usage_reporter` access, run `meshagent media usage -o json` for the previous 24 hours. Use `--start` and `--end` with timezone-aware timestamps for a window of up to 93 days. The endpoint is `GET /accounts/projects/{project_id}/webrtc-usage?start=…&end=…`.
 
 Voice and video count each connected participant once, including AI peers. The optional `call_owners` breakdown groups calls by resource type and stable ID. Totals include all resources even when the breakdown is limited to the 256 busiest. Divide `connected_seconds` by 60 for participant minutes. Uploads count bytes received by the media worker and downloads count bytes sent. Relayed traffic counts once. Reports can lag behind the call. Check the returned `warnings` before using the totals.

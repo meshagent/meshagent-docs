@@ -1,0 +1,46 @@
+---
+title: MeshAgent Chat
+description: Choose a project agent, send a message, work with artifacts, and join a voice or video call.
+---
+
+Open [Chat](https://chat.meshagent.com) to talk to a managed project agent. To work with a room agent or a shared channel, open [Studio](./meshagent_studio).
+
+## Start a conversation
+
+1. Sign in and choose a project. Chat opens the only project you can access automatically. To change it, choose **Switch project** and search by project name or key.
+2. Choose an agent. If you have `agent_creator` on the project, you can use **New agent** to set its name, instructions and models. Creating an agent and editing an existing agent require separate permissions.
+3. Type a message. Select the model and, when available, its [reasoning effort](../agents/managed_agents#choose-reasoning-effort). The first configured model is the default for a new conversation.
+4. While the agent works, expand its progress updates to inspect tool calls. Choose **Steer** to add a correction or **Stop** to interrupt the current turn. A correction can remain queued until the running tool finishes.
+
+Chat remembers the project and agent you selected across devices. A direct link takes precedence. **Copy link** shares a link to the agent and leaves the current thread out. Recipients need their own access. If an agent was deleted and replaced under the same name, select it again before sending a message.
+
+## Files and artifacts
+
+Attach a file or paste an image into the composer. Open [Artifacts](../agents/artifacts) to review outputs. **Version history** lets you inspect an earlier revision and restore it as a new one. Sharing a published artifact creates a separate route with its own access settings.
+
+The library follows [thread isolation](../agents/managed_agents#choose-who-can-see-history). New agents keep participants’ histories and libraries separate. Check **Shared threads** before using sensitive material with an existing agent.
+
+## Make a call
+
+Open **Calls** and choose the audience.
+
+| Choice | Who joins | What to do |
+| --- | --- | --- |
+| **Project calls** | Invited project participants | Choose a member or paste the ID from `meshagent media identity`, start the call and share its invitation. |
+| **Agent voice** | You and the selected agent | Review the model and the disclosure, then start the call. The conversation follows the agent’s thread scope. |
+| Room meeting | People with the room’s meeting grants | In [Studio](./meshagent_studio#room-workspace), open the room and select **Calls**. |
+
+In the lobby, test your microphone and preview your camera before joining. In a meeting, open **Meeting layout** to switch between **Gallery** and **Speaker**. **Pin for me** changes only your view. Open **People in call** to check microphone status and moderation controls.
+
+### How voice and text work together
+
+- **GPT-Live** handles the spoken conversation and can see the camera when you turn it on. It can ask the text agent to use tools and project context, then speak the result.
+- **Realtime** uses an audio-enabled Realtime model and the agent’s instructions directly. It handles the spoken turn separately from a typed turn. A managed agent with response guardrails cannot use this audio path.
+
+The provider receives your audio. **Mute** silences your microphone. **Mute agent** only silences playback on your device. Minimize the call to return to the conversation, or leave to disconnect.
+
+## History and permissions
+
+**Calls → History** lists the streams you can review. For a stored agent conversation, provider captions are saved with the thread. Media recording is a separate agent setting and defaults to off. Tell participants when audio or video will be captured.
+
+In a room, meeting transcription follows the room’s participant grants. It does not require personal access to the LLM proxy. See [calls and recordings](../rest_api/project_calls) for the grants, API examples and archive roles. If Chat prompts you to authorize `media:call`, sign in again.
