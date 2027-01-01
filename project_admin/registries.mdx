@@ -88,15 +88,13 @@ If the repository does not exist yet, create it with `meshagent registry create`
 
 ## Repository token scope
 
-Repository tokens requesting both `pull` and `push` include pull access to every repository the caller can pull from in the selected project. The server checks each repository using the existing pull-access policy. Project inventory visibility alone does not grant image access. Each grant names one repository in the selected project.
+A pull requires access to the selected repository. A push requires `can_manage` on that repository. Project inventory permission alone lets a caller see a repository’s details but does not grant image access.
 
-Single-action requests are scoped to the selected repository. A combined request grants push access only to the selected repository. Existing project API-key authorization continues to apply.
+For a build, the CLI requests both `pull` and `push` on the output repository. When the builder requests a private base image in the same project, the registry checks the caller’s current pull access to that repository. Only the output repository accepts pushes.
 
-This restores private base-image builds using the existing CLI and Builder. A build can pull an authorized private base image from one repository and push its output to another on the same registry using one automatically issued credential. No additional CLI flags, configuration files, or client update are needed. Unauthorized repositories remain inaccessible; a caller who cannot pull the base image must be granted access before requesting a new token.
+For example, to publish `apps/support-agent` using an image from `base/python`, give the build service account `admin` on `apps/support-agent` and `viewer` on `base/python`. A project API key identifies that service account. At each build token exchange, the server checks that the key still exists and the account can still manage the output repository.
 
-Anyone holding a combined token can pull all repositories included in it, even if a particular build only needs one base image.
-
-Tokens capture access at issuance and expire within one hour. Existing tokens keep their original grants until expiration; newly issued tokens reflect current permissions and repository membership. Request a fresh token after deployment or access changes.
+Repository tokens last up to one hour. The registry issues credentials for the requested build operations for at most 15 minutes, bounded by the original token’s expiration. Treat a combined token as a secret because its holder can request any base image the caller can pull.
 
 ## Related docs
 

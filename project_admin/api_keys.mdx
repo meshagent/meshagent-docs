@@ -3,9 +3,17 @@ title: API Keys
 description: Create and manage project-scoped credentials for automation and backend services.
 ---
 
-API keys are project-scoped credentials for backend services, CI, and automation that call MeshAgent APIs. Use them when a service or script needs to act on behalf of the project.
+API keys are project-scoped credentials for backend services, CI, and automation that call MeshAgent APIs. Each key identifies one service account in that project.
 
 Do not put them in end-user clients or use them as the user's sign-in credential. People using MeshAgent Studio or Powerboards sign in with MeshAgent directly. If you are building your own app on top of MeshAgent, use the API key on your backend, create an [OAuth client](./oauth) for user sign-in when needed, and issue [participant tokens](../rest_api/participant_tokens) to the client.
+
+## What a key can do
+
+The router checks the service account’s current permissions for the agent, room or repository in each request. All keys for the same account share its grants. Changes to those grants apply to existing keys.
+
+For a project agent, `viewer` lets the account use the agent. Editing settings requires `can_manage`, which comes from `admin` on the agent or `agent_manager` on the project. Project developers inherit `agent_manager`. Creating a project agent requires the separate `agent_creator` permission.
+
+If a request returns HTTP 403, check the account’s direct and inherited roles on the target. Grant only the access the integration needs. Issuing another key for the same account leaves those permissions unchanged.
 
 ## Create a key
 
