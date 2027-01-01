@@ -253,7 +253,7 @@ const call = await calls.create([], { threadId, provider: "openai-live", video: 
 // Join your own WebRTC peer using the returned roster.
 const agent = await calls.openAgent(call.call_id);
 try {
-  await calls.bridge(call.call_id);
+  await calls.bridge(call.call_id, { voice: "vesper" });
   for await (const event of agent) {
     handleAgentEvent(event, agent);
   }
@@ -261,6 +261,10 @@ try {
   agent.close();
 }
 ```
+
+The TypeScript SDK accepts an optional built-in `voice` when issuing a new GPT-Live credential. Omit it to keep the default. For direct HTTP requests, include the voice ID with `protocol: "live"` in the credential request. An existing credential already fixes the voice. Managed Realtime negotiates its voice on the agent thread.
+
+Chat and Studio store the two preferences in separate agent metadata annotations, `chat.meshagent.com/live-voice` and `chat.meshagent.com/realtime-voice`. The eight Realtime samples use `gpt-realtime-2.1`. Other Realtime models can sound different.
 
 Use H.264 for GPT-Live video. The bridge sends the creator's enabled camera and the call audio to GPT-Live. Realtime receives audio. Open the optional `/calls/{call_id}/agent` WebSocket before connecting a GPT-Live peer to receive delegation events. Return a result for an outstanding delegation using `agent.respond(delegationId, content, "thinking")`. Keep any project data you send appropriate for everyone on the call.
 

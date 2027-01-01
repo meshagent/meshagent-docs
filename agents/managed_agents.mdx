@@ -27,7 +27,7 @@ A [channel mention](../project_admin/channels) creates a child thread in the cha
 
 ## Chat and turn lifecycle
 
-[MeshAgent Chat](../interfaces/meshagent_chat) lists project agents. **New agent** requires the project's `agent_creator` permission. By default, new Chat agents have private threads, artifacts, image generation, web search and web fetch. **Customize** lets you select capabilities and add models from multiple providers. The first model is the default. Enable **Shared threads** to share conversations and artifacts with everyone who can use that agent. Editors can open **Agent settings**, **Skills** and **Permissions** from the agent menu.
+[MeshAgent Chat](../interfaces/meshagent_chat) lists project agents. **New agent** requires the project's `agent_creator` permission. By default, new Chat agents have private threads, artifacts, image generation, web search and web fetch. [Agent setup](../interfaces/meshagent_chat#create-an-agent) lets you select capabilities, add models from multiple providers and try voices. The first chat model is the default for typed messages. Enable **Shared threads** to share conversations and artifacts with everyone who can use that agent. Editors can open **Agent settings**, **Skills** and **Permissions** from the agent menu.
 
 When `instructions` is absent or blank, the managed runtime asks the model for short updates during longer tasks. Custom instructions take precedence. Chat shows the latest commentary above the conversation’s tool activity while work is in progress. Expand it to read earlier updates and see the tools used. Providers that omit the commentary phase may send updates as ordinary messages.
 
@@ -342,10 +342,16 @@ Delegation applies to functions the runtime can execute locally, including eligi
 
 ## Guardrails
 
+In Chat or Studio, open **Guardrails** and select **Set limits**. Describe which requests to allow. For example, a support agent could accept questions about orders, shipping and returns. This adds one input check before the agent replies or calls a tool. **Any topic** removes that input limit while leaving separate tool and reply checks in place.
+
+Open **Advanced settings** in Guardrails to edit individual checks, choose a minimum probability, set retries, or decide what should happen on rejection or error. If several input checks exist, manage them individually there. Each must pass. **Advanced** in agent settings is for custom instructions, which guide how the agent responds.
+
+Managed Realtime is unavailable with guardrails. GPT-Live can still delegate text requests to the agent. These checks apply to delegated text turns and cannot evaluate spoken audio.
+
 Add `guardrails` at the top level of the managed-agent configuration, alongside
 `tools`, `allowed_models`, and `run_as`. Checks use the OpenAI Decisions API
 through MeshAgent's metered LLM proxy. Select a Decisions-capable model enabled
-for your project; replace `YOUR_DECISIONS_MODEL` below before saving.
+for your project. Replace `YOUR_DECISIONS_MODEL` below before saving.
 
 ```yaml
 guardrails:
